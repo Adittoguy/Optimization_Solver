@@ -1,0 +1,3 @@
+# Phase 14.1 — Example library and responsive graphs
+
+Adds ten practice questions (21 total), separates structured method options from examples, adds method-specific visible descriptions, objective curves for derivative methods, recorded interval history and final bracketing bands. Static exports and algorithms are unchanged. Textbook figures 2.1–2.4 and 2.9–2.11 motivate the search plots. Figures 2.5–2.8 and 2.12–2.13 are conceptual or problem-specific illustrations, not generic solver graphs; they are not reproduced. Textbook iteration fidelity is a separate pending task. The Hooke–Jeeves practice example assumes additive delta=0.1. Browser verification is pending.

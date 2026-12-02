@@ -165,4 +165,9 @@ class OptimizationVisualizer:
         """Save a PNG figure, creating parent directories; return its path."""
         path=Path(path)
         if path.suffix.lower()!='.png': raise ValueError('Use a PNG filename.')
+        from matplotlib.ticker import FuncFormatter
+        from .number_formatter import format_value
+        for ax in figure.axes:
+            for axis in (ax.xaxis, ax.yaxis, getattr(ax,'zaxis',None)):
+                if axis is not None: axis.set_major_formatter(FuncFormatter(lambda value, pos: format_value(value)))
         path.parent.mkdir(parents=True,exist_ok=True); figure.savefig(path,dpi=dpi,bbox_inches='tight'); return path

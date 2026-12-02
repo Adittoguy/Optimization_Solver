@@ -115,7 +115,7 @@ class OptimizationAnalyzer:
     # // Author          : Aditya Bhaskar Sanap
     # // Date            : 01/12/2026
     # // ////////////////////////////////////////////////////////////
-    def analyze(self, question):
+    def analyze(self, question, *, method_override=None):
         """Return analysis without executing an optimization algorithm."""
         if not isinstance(question,str) or not question.strip(): raise ValueError('Enter a mathematical question.')
         q=question.strip().replace('−','-').replace('–','-').replace('×','*').replace('÷','/').replace('²','**2').replace('³','**3').replace('π','pi').replace('^','**')
@@ -146,5 +146,6 @@ class OptimizationAnalyzer:
         if len(methods)>1: r.missing.append('Choose one requested method.')
         if re.search(r'subject to|such that|[<>≤≥]',q,re.I):
             r.constraints.append(q); r.missing.append('General constraints are not supported by current solvers.')
-        MethodSelector().select(r,parser,expr,methods[0] if methods else None,bool(re.search(r'bracket|promising interval',q,re.I)),bool(re.search(r'derivative.free|without derivatives',q,re.I)))
+        if method_override is not None and method_override not in ALIASES: raise ValueError("Unknown method override.")
+        MethodSelector().select(r,parser,expr,method_override or (methods[0] if methods else None),bool(re.search(r'bracket|promising interval',q,re.I)),bool(re.search(r'derivative.free|without derivatives',q,re.I)))
         return r

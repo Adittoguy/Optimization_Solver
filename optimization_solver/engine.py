@@ -35,9 +35,9 @@ class OptimizationEngine:
     # // Author        : Aditya Bhaskar Sanap
     # // Date          : 01/12/2026
     # //////////////////////////////////////////////////////////////
-    def solve(self, question: str) -> EngineResult:
+    def solve(self, question: str, *, method_override=None) -> EngineResult:
         """Analyze and execute a question, preserving original objective signs."""
-        a = OptimizationAnalyzer().analyze(question)
+        a = OptimizationAnalyzer().analyze(question, method_override=method_override)
         if not a.ready or a.constraints:
             raise ValueError('Request not ready: ' + '; '.join(a.missing or ['Unsupported constraints']))
         p = dict(a.parameters)

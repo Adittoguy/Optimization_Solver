@@ -1,0 +1,8 @@
+> Historical implementation notes. For current installation, use the root README and `python -m pip install -r requirements.txt` from the project root. Old phase-specific installation commands below are archival.
+
+# Phase 3.2–3.9 update
+Extract into OM (the directory containing optimization_solver and tests). This patch adds eight algorithms and replaces expression_parser.py with the original uploaded version plus a same-name symbol resolution fix. Back up any local parser edits before extraction. Phase 3.1 must already be installed.
+
+Run `python demo_remaining_methods.py` and `python -m unittest discover -s tests -v`.
+
+See demo_remaining_methods.py for imports and parameters. All methods return OptimizationResult. Golden section and interval halving use relative interval width; derivative methods use absolute derivative tolerance. Secant is bracketed false position, not open secant. Direct search accepts scalar, sequence in alphabetical symbol order, or mapping; it repeats improving sweeps at the current step before reducing alpha by delta, and accepts strict improvements. Hooke–Jeeves explores from an extrapolated base. These are deliberate robustness adaptations to the textbook's inconsistent direct-search examples. The methods minimize, not maximize; negate the objective for maximization and interpret the objective value accordingly. No global minimum guarantee. Invalid objective domains raise EvaluationError except direct-search trial points, which are rejected. Newton requires positive curvature to certify convergence; flat minima may not be certified. Bracketing methods return a sampled valley, not an exact minimizer. Direct-search histories record sweeps, not every trial evaluation. No UI or automatic algorithm selection is included.

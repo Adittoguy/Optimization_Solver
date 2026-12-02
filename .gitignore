@@ -6,3 +6,9 @@ __pycache__/
 *.pyc
 .idea/
 .vscode/
+
+# Generated artifacts and local backups
+output/
+.pytest_cache/
+*.bak
+.streamlit/secrets.toml

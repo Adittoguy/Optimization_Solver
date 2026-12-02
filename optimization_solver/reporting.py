@@ -3,6 +3,7 @@ from pathlib import Path
 import pandas as pd
 from openpyxl.styles import Font, PatternFill
 from openpyxl.utils import get_column_letter
+from .number_formatter import format_value, iteration_count
 from .models import OptimizationResult
 
 LABELS = {'iteration':'Iteration','x':'x','fx':'f(x)','trend':'Trend','step':'Step','lower':'Lower bound','upper':'Upper bound','x1':'x1','x2':'x2','f1':'f(x1)','f2':'f(x2)','mid':'Midpoint','fm':'f(midpoint)','next_lower':'Next lower','next_upper':'Next upper','relative_width':'Relative width','first_derivative':"f′(x)",'second_derivative':"f″(x)",'g_lower':"f′(lower)",'g_upper':"f′(upper)",'derivative':"f′(x)",'alpha':'Alpha','previous':'Previous point','point':'Point','pattern_point':'Pattern point'}
@@ -69,7 +70,7 @@ class IterationReporter:
         """Return termination metadata without claiming global optimality."""
         r = self.result
         label = 'Sampled point' if 'bracketing' in r.method else 'Estimated point'
-        return pd.DataFrame([('Method',r.method),(label,str(r.solution) if r.solution is not None else ''),('Objective value',r.objective_value),('Converged',r.converged),('History rows',len(r.iterations)),('Bracket',str(r.bracket) if r.bracket is not None else ''),('Message',r.message)],columns=['Field','Value'])
+        return pd.DataFrame([('Method',r.method),(label,format_value(r.solution,self.precision) if r.solution is not None else ''),('Objective value',r.objective_value),('Converged',r.converged),('Iterations',iteration_count(r)),('Bracket',format_value(r.bracket,self.precision) if r.bracket is not None else ''),('Message',r.message)],columns=['Field','Value'])
 
     # ///////////////////////////////////////////////////////////////////////////////////////////////
 
@@ -89,7 +90,7 @@ class IterationReporter:
 
     def render(self) -> str:
         """Format a terminal report using the selected display precision."""
-        return self.summary().to_string(index=False) + '\n\n' + self.table().to_string(index=False,float_format=('{:.'+str(self.precision)+'f}').format)
+        return self.summary().apply(lambda c: c.map(lambda v: format_value(v,self.precision))).to_string(index=False) + '\n\n' + self.table().apply(lambda c: c.map(lambda v: format_value(v,self.precision))).to_string(index=False)
 
     # ///////////////////////////////////////////////////////////////////////////////////////////////
 
@@ -148,7 +149,7 @@ class IterationReporter:
                     sheet.column_dimensions[get_column_letter(column[0].column)].width = min(65,max(12,width+2))
                     for cell in column[1:]:
                         if isinstance(cell.value,float):
-                            cell.number_format = '0' + ('.'+'0'*self.precision if self.precision else '')
+                            cell.number_format = ('0.'+'#'*max(0,self.precision-1)+'E+00' if self.precision>1 else '0E+00') if cell.value and (abs(cell.value)<1e-4 or abs(cell.value)>=1e6 or round(cell.value,self.precision)==0) else ('0' + ('.'+'#'*self.precision if self.precision else ''))
                         if cell.data_type == 'f':
                             cell.data_type = 's'
         return target

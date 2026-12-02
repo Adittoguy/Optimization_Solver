@@ -2,7 +2,7 @@
 
 **A modular Python platform for numerical optimization, symbolic mathematics and interactive algorithm visualization.**
 
-![Python](https://img.shields.io/badge/Python-3.10%2B-3776AB?logo=python&logoColor=white) ![Streamlit](https://img.shields.io/badge/UI-Streamlit-FF4B4B?logo=streamlit&logoColor=white) ![Plotly](https://img.shields.io/badge/Visualization-Plotly-3F4F75?logo=plotly&logoColor=white) ![Tests](https://img.shields.io/badge/Tests-43%20passed-brightgreen) ![Status](https://img.shields.io/badge/Status-Local%20prototype-orange)
+![Python](https://img.shields.io/badge/Python-3.10%2B-3776AB?logo=python&logoColor=white) ![Streamlit](https://img.shields.io/badge/UI-Streamlit-FF4B4B?logo=streamlit&logoColor=white) ![Plotly](https://img.shields.io/badge/Visualization-Plotly-3F4F75?logo=plotly&logoColor=white) ![Tests](https://img.shields.io/badge/Tests-51%20passed-brightgreen) ![Status](https://img.shields.io/badge/Status-Unit%202%20baseline-blue)
 
 Developed by **Aditya Bhaskar Sanap** · M.Tech AIOM · MIT World Peace University
 
@@ -40,6 +40,8 @@ Unlike a chatbot that generates numerical answers as text, this project computes
 - Interactive Plotly graphs with history-row navigation, hover, zoom and rotatable 3D surfaces.
 - Matplotlib PNG figures, CSV iteration tables, Excel workbooks and text summaries.
 - Session-scoped Streamlit interface and reusable Python API.
+- Symbolic function analysis, suitability recommendations and method comparison.
+- 21 loadable examples, compact numerical display and recommendation status guide.
 - Independent numerical validation using analytical solutions and SciPy.
 
 ## Supported algorithms
@@ -172,7 +174,7 @@ SciPy is a validation dependency, not the numerical optimization engine. No LLM 
 
 - Python 3.10 or later, with pip and venv available.
 - A terminal and modern browser.
-- The complete project source through Phase 10 (not just this README or an individual patch).
+- The complete project source through Phase 14.5 (not just this README or an individual patch).
 - Internet access for initial dependency installation.
 
 ### 1. Open the project root
@@ -209,7 +211,7 @@ Run from the project root:
 
 ```bash
 python -m pip install --upgrade pip
-python -m pip install -r requirements.txt -r requirements-reporting.txt -r requirements-visualization.txt -r requirements-ui.txt -r requirements-interactive.txt -r requirements-validation.txt
+python -m pip install -r requirements.txt
 ```
 
 ### 4. Run automated tests
@@ -389,12 +391,9 @@ OM/
 ├── demo_reporting.py
 ├── demo_visualization.py
 ├── requirements.txt
-├── requirements-reporting.txt
-├── requirements-visualization.txt
-├── requirements-validation.txt
-├── requirements-ui.txt
-├── requirements-interactive.txt
-├── PHASE*_README.md                # Phase-specific implementation notes
+├── docs/
+│   ├── AUDIT.md                    # Phase 10.1 cleanup report
+│   └── phases/                     # Historical implementation notes
 └── README.md
 ```
 
@@ -402,7 +401,7 @@ Local environments, caches and generated output should not be committed. Suggest
 
 ## Testing
 
-The reconstructed Phase 10 source passed **43 unittest tests** on 1 December 2026. Tests cover expression parsing, all nine methods, symbolic variable resolution, question analysis, reports, static plots, engine integration, numerical validation and GUI backend adapters.
+The Phase 14.5 baseline passed **51 unittest tests** and all 21 built-in examples returned successful solver termination (including bracketing results). Tests cover expression parsing, all nine methods, symbolic variable resolution, question analysis, reports, static plots, engine integration, numerical validation and GUI backend adapters.
 
 ```bash
 # Full suite
@@ -431,6 +430,12 @@ Validation includes analytical and SciPy comparisons, invalid domains, reversed 
 | 8 | Numerical validation |
 | 9 | Streamlit GUI |
 | 10 | Interactive Plotly visualization |
+| 11 | Mathematical function analysis |
+| 12 | Recommendations and result presentation |
+| 13 | Method comparison |
+| 14–14.3 | Compact UI, examples, graphs and status guide |
+| 14.4 | Textbook differences reviewed; algorithm changes deferred |
+| 14.5 | Unit 2 release candidate |
 
 The project follows modular OOP design, shared result contracts, separate visualization and computation layers, and incremental regression testing. Source functions generally use Python docstrings and Python-compatible C/C++-style documentation headers.
 
@@ -457,9 +462,8 @@ The project follows modular OOP design, shared result contracts, separate visual
 
 ## Roadmap
 
-- Animated execution with play, pause and speed controls.
-- Visual comparison of optimization methods.
-- Interactive parameter playground.
+- Implement and integrate the remaining four syllabus units.
+- Unify cross-unit classification and recommendations.
 - Improved question understanding (currently on hold; retain the numerical engine).
 - Browser-level testing and dedicated visualization regression tests.
 - Production security, deployment packaging and website integration.
@@ -472,4 +476,16 @@ The numerical methods are based on coursework in single-variable optimization an
 
 ## License
 
-No license is specified in this README. The repository owner should choose and add a `LICENSE` file before distributing the project under an open-source license.
+See the existing [LICENSE](LICENSE) file.
+
+## Phase 11: Mathematical function analysis
+
+Use **Analyze mathematical function** before solving to inspect symbolic properties. See [Phase 11 documentation](docs/phases/PHASE11_README.md). The recommendation and comparison layers are implemented in Phases 12–13.
+
+### Phase 14 — Compact presentation
+
+See [Phase 14 documentation](docs/phases/PHASE14_README.md) for scientific notation, iteration counts, graph captions, preserved developer JSON and static graph downloads. Apply after Phase 13. Browser verification is required before release.
+
+## Release candidate
+
+Version `1.0.0-rc.1` freezes the Unit 2 implementation pending local browser acceptance. See [release notes](docs/phases/PHASE14_5_RELEASE.md).

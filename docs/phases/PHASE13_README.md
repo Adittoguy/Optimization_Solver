@@ -1,0 +1,6 @@
+# Phase 13 — Method selection and comparison
+Apply after Phase 12.2. Analyze the question, select a recommendation priority, choose a method to solve or multiple eligible final solvers to compare. Explicit requested methods remain the default when eligible. The legacy solve path remains available before analysis. No numerical algorithm changes or new dependencies.
+
+Reliability preserves the prior preference; efficiency is a heuristic preference for interpolation or Newton where eligible, with a midpoint derivative tolerance shortcut for bisection; derivative-free prefers derivative-free solvers (it is a recommendation priority, not a constraint). Actual derivative-free constraints in the question are enforced. None of these policies is a measured speed ranking. Comparison reports elapsed parsing + solve time, recorded history rows, objective value and gap to best observed converged objective, not exact error. Stopping criteria differ. Preliminary bracketing runs separately. Convergence plots show best recorded sample per row, not cumulative best. Conditional methods require revised input or stronger mathematical evidence. Existing parser limitations remain. Browser verification pending.
+
+Run `python -m unittest discover -s tests -v` and `python -m streamlit run app.py`.

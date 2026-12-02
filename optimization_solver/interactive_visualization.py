@@ -44,7 +44,7 @@ class InteractiveVisualizer(OptimizationVisualizer):
     # // Author        : Aditya Bhaskar Sanap
     # // Date          : 01/12/2026
     # //////////////////////////////////////////////////////////////
-    def figure(self, step, surface=False):
+    def figure(self, step, surface=False, objective_view=False):
         """Show recorded history through a selected row, with current samples highlighted."""
         rows=self.result.iterations
         if not 1 <= step <= len(rows):
@@ -59,7 +59,7 @@ class InteractiveVisualizer(OptimizationVisualizer):
             if not pts: raise ValueError('No recorded scalar points')
             x=self._axis(self.bounds(pts+endpoints+final),500)
             derivative=self.result.method.lower().replace('–','-')
-            is_derivative=any(k in row for k in ('first_derivative','derivative'))
+            is_derivative=not objective_view and any(k in row for k in ('first_derivative','derivative'))
             expr=sp.diff(self.expression,self.variables[0]) if is_derivative else self.expression
             fig.add_trace(go.Scatter(x=x,y=self._values(expr,x),name="f′(x)" if is_derivative else 'f(x)',connectgaps=False))
             past=np.array([float(r[k]) for r in rows[:step] for k in keys if k in r])
@@ -68,8 +68,10 @@ class InteractiveVisualizer(OptimizationVisualizer):
             fig.add_trace(go.Scatter(x=current,y=self._values(expr,current),mode='markers',marker=dict(size=13,color='orange'),name='Current samples'))
             if 'lower' in row and 'upper' in row:
                 fig.add_vrect(x0=row['lower'],x1=row['upper'],fillcolor='royalblue',opacity=.12,line_width=0)
+            if self.result.bracket is not None and step==len(rows) and 'bracketing' in derivative:
+                fig.add_vrect(x0=self.result.bracket[0],x1=self.result.bracket[1],fillcolor='green',opacity=.18,line_width=0)
             if is_derivative:
-                fig.add_hline(y=0,line_dash='dash')
+                fig.add_hline(y=0,line_dash='dash',line_color='#a0a0a0')
                 if 'second_derivative' in row and step<len(rows):
                     a=float(row['x']); b=float(rows[step]['x']); g=float(self._values(expr,np.array([a]))[0]); slope=float(self._values(sp.diff(expr,self.variables[0]),np.array([a]))[0])
                     fig.add_trace(go.Scatter(x=[a,b],y=[g,g+slope*(b-a)],name='Newton tangent'))
@@ -92,9 +94,11 @@ class InteractiveVisualizer(OptimizationVisualizer):
             else:
                 fig.add_trace(go.Contour(x=x,y=y,z=z,name='Objective'))
                 fig.add_trace(go.Scatter(x=u,y=v,mode='lines+markers',name='Recorded path'))
+                if row.get('pattern_point') is not None:
+                    q=row['pattern_point']; fig.add_trace(go.Scatter(x=[q[0]],y=[q[1]],mode='markers',marker=dict(symbol='diamond',size=12),name='Pattern trial'))
                 fig.update_layout(xaxis_title=str(self.variables[0]),yaxis_title=str(self.variables[1]))
         else: raise ValueError('Interactive plots support one or two variables')
-        fig.update_layout(title=f'{self.result.method} — history row {step}/{len(rows)}',hovermode='closest',height=550)
+        fig.update_layout(title=f'{self.result.method.replace(chr(95), chr(32)).title()} — iteration {step}/{len(rows)}',hovermode='closest',height=550)
         return fig
 
 
@@ -113,4 +117,40 @@ class InteractiveVisualizer(OptimizationVisualizer):
             vals=[r[k] for k in ('fx','f1','f2','fm','f_mid') if r.get(k) is not None]
             if vals: pairs.append((i,(max if self.run.analysis.goal=='maximize' else min)(vals)))
         if not pairs: raise ValueError('No recorded objective values')
-        return go.Figure(go.Scatter(x=[p[0] for p in pairs],y=[p[1] for p in pairs],mode='lines+markers')).update_layout(title='Best recorded sample per row',xaxis_title='History row',yaxis_title='Original objective')
+        return go.Figure(go.Scatter(x=[p[0] for p in pairs],y=[p[1] for p in pairs],mode='lines+markers')).update_layout(title='Best recorded sample per row',xaxis_title='Iteration',yaxis_title='Original objective')
+
+    # // Function Name : description
+    # // Description   : Explain the displayed search diagram.
+    # // Input         : surface
+    # // Output        : str
+    # // Author        : Aditya Bhaskar Sanap
+    # // Date          : 02/12/2026
+    def description(self, surface=False):
+        """Return a concise, method-specific explanation."""
+        if len(self.variables)==2:
+            return ('The surface height represents the objective value; the line joins recorded search points.' if surface else 'Equal-value contours show the landscape; the line joins recorded points and a diamond marks a pattern trial when present.')
+        return {
+            'bisection': 'The shaded interval brackets a zero of the slope; the orange midpoint tests which half to keep.',
+            'secant': 'The line joining endpoint slopes estimates where the derivative crosses zero; orange marks the current estimate.',
+            'newton_raphson': 'A tangent to the derivative curve estimates its next zero, where the objective may have a stationary point.',
+            'golden_section': 'Orange interior samples compare objective values to decide which part of the shaded interval to discard.',
+            'interval_halving': 'Three orange samples compare objective values to choose a smaller search interval.',
+            'fixed_interval_bracketing': 'Equally spaced samples search for a promising valley; the final green band marks the returned bracket.',
+            'variable_interval_bracketing': 'Expanding sampling steps search for a promising valley; the final green band marks the returned bracket.',
+        }.get(self.result.method, 'The curve shows objective values and the markers show recorded search points.')
+
+    # // Function Name : interval_figure
+    # // Description   : Plot recorded search bounds.
+    # // Input         : self
+    # // Output        : Plotly Figure
+    # // Author        : Aditya Bhaskar Sanap
+    # // Date          : 02/12/2026
+    def interval_figure(self):
+        """Show the recorded pre-step bounds without inventing missing data."""
+        rows=[r for r in self.result.iterations if 'lower' in r and 'upper' in r]
+        if not rows: raise ValueError('No recorded interval bounds')
+        steps=[r['iteration'] for r in rows]
+        fig=go.Figure()
+        fig.add_trace(go.Scatter(x=steps,y=[r['lower'] for r in rows],name='Lower bound',mode='lines+markers'))
+        fig.add_trace(go.Scatter(x=steps,y=[r['upper'] for r in rows],name='Upper bound',mode='lines+markers',fill='tonexty'))
+        return fig.update_layout(title='Search interval before each step',xaxis_title='Iteration',yaxis_title='Search bound')
