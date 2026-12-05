@@ -483,15 +483,3 @@ The numerical methods are based on coursework in single-variable optimization an
 ## License
 
 See the existing [LICENSE](LICENSE) file.
-
-## Phase 11: Mathematical function analysis
-
-Use **Analyze mathematical function** before solving to inspect symbolic properties. See [Phase 11 documentation](docs/phases/PHASE11_README.md). The recommendation and comparison layers are implemented in Phases 12–13.
-
-### Phase 14 — Compact presentation
-
-See [Phase 14 documentation](docs/phases/PHASE14_README.md) for scientific notation, iteration counts, graph captions, preserved developer JSON and static graph downloads. Apply after Phase 13. Browser verification is required before release.
-
-## Stable release
-
-Version `1.0.0` freezes Units 1 and 2 for local educational use. See [release notes](docs/phases/PHASE15_6_RELEASE.md) and [changelog](CHANGELOG.md).
