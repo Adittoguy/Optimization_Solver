@@ -15,7 +15,7 @@ class UnitTwoLab:
         'Newton-Raphson': ('2.2.1, pp. 36–38', 'Use the tangent of the first derivative to approach a stationary point.', r'x_{k+1}=x_k-f\prime(x_k)/f\prime\prime(x_k)', ('Choose the initial point.', 'Evaluate first and second derivatives; check stopping and curvature.', 'Update using the tangent formula if curvature is nonzero.')),
         'Bisection': ('2.2.2, pp. 37–40', 'Halve an interval bracketing a derivative zero.', r'x_m=(l+u)/2', ('Evaluate endpoint slopes.', 'Evaluate midpoint slope and keep the sign-changing half.', 'Repeat to the stopping tolerance and classify the stationary candidate.')),
         'Secant': ('2.2.3, pp. 40–43', 'Use the line through endpoint derivative values to estimate a stationary point.', r'x_s=u-\frac{f\prime(u)(u-l)}{f\prime(u)-f\prime(l)}', ('Evaluate endpoint derivatives.', 'Compute the secant intercept when the denominator is nonzero.', 'Update the search interval and repeat to tolerance.')),
-        'Univariate Search': ('2.3.1, pp. 43–46', 'Explore one coordinate at a time without derivatives.', r'\alpha_{k+1}=\alpha_k-\delta', ('Choose the starting point, α and δ.', 'Try a positive coordinate move, then a negative move if needed; retain improvements.', 'After all coordinates, reduce α and repeat until α ≤ ε.')),
+        'Univariate Search': ('2.3.1, pp. 43–46', 'Explore one coordinate at a time without derivatives.', r'\alpha_{k+1}=\alpha_k-\delta', ('Choose the starting point, α and δ.', 'Try a positive coordinate move, then a negative move if needed; accept non-increasing moves.', 'After all coordinates, reduce α and repeat until α ≤ ε.')),
         'Hooke-Jeeves': ('2.3.2, pp. 46–48', 'Combine coordinate exploration with a pattern move between successful base points.', r'x_{temp}^{(k)}=x^{(k)}+(x^{(k)}-x^{(k-1)})', ('Explore coordinate moves from the base.', 'Use successive improved base points to form a pattern trial.', 'Explore from the trial, retain improvements or return to the base, and reduce step size as required.')),
     }
     BOX='x*(20-2*x)*(10-2*x)'
@@ -55,9 +55,9 @@ class UnitTwoLab:
         if workspace=='Learn the Methods':
             method=st.selectbox('Chapter method',tuple(self.TOPICS),key='u2_topic')
             pages,definition,formula,steps=self.TOPICS[method]
-            st.subheader(method); st.caption('Textbook section '+pages); st.write(definition); st.latex(formula)
+            st.subheader(method); st.caption('Section '+pages); st.write(definition); st.latex(formula)
             for i,step in enumerate(steps,1): st.write(f'Step {i}: {step}')
-            st.caption('Learning formulas use consistent notation; numerical demonstrations use the unchanged existing solver. Golden section notation clarifies the printed self-referential formulas; Hooke–Jeeves uses Eq. 2.4 rather than the inconsistent printed Step 4.')
+            st.caption('Learning formulas use consistent notation; numerical demonstrations use the existing solver. Golden section notation clarifies the printed self-referential formulas; Hooke–Jeeves uses Eq. 2.4 rather than the inconsistent printed Step 4.')
             self.demo(st,examples[method])
         else:
             self.exercises(st,examples)

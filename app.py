@@ -107,7 +107,7 @@ def render_problem_summary(st, analysis, digits=6):
                 st.write(name.capitalize() + ' derivative:', value)
     with st.expander('Developer details'):
         st.write(a.reason)
-        st.json(a.parameters)
+        record_table(st, a.parameters, digits)
 
 # //////////////////////////////////////////////////////////////
 # // Function Name : main
@@ -134,10 +134,10 @@ def main():
 # //////////////////////////////////////////////////////////////
 def render_solver(st):
     """Render the unchanged numerical solver interface."""
-    st.title('Intelligent Optimization Solver')
+    st.title('Single Variable Optimization Methods')
     from optimization_solver.learning.unit2 import UnitTwoLab
     st.caption('A. J. Kulkarni, Optimization Methods and Algorithms (2025), Chapter 2')
-    workspace = st.radio('Unit 2 workspace', ('Numerical Solver','Learn the Methods','Textbook Examples & Exercises'), horizontal=True, key='u2_workspace')
+    workspace = st.radio('Workspace', ('Numerical Solver','Learn the Methods','Examples & Exercises'), horizontal=True, key='u2_workspace')
     if workspace != 'Numerical Solver':
         UnitTwoLab().render(st, workspace, EXAMPLES)
         return
@@ -186,7 +186,8 @@ def render_solver(st):
         elif bracket:
             delta = st.number_input('Delta', min_value=1e-12, value=0.5)
             params += f' delta={delta}'
-        limit = st.number_input('Maximum iterations', min_value=1, max_value=100000, value=1000)
+        with st.expander('Advanced settings'):
+            limit = st.number_input('Maximum iterations', min_value=1, max_value=100000, value=1000)
         params += f' maximum iterations {limit}'
         question = f'{goal} {expr}{params}' + ('' if method=='Automatic selection' else ' using '+method)
         st.code(question, language=None)

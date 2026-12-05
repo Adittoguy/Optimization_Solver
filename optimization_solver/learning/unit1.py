@@ -60,10 +60,10 @@ class UnitOneLab:
     def render(self, st):
         """Render only the selected learning topic."""
         topic = st.sidebar.radio('Learning topics', list(self.TOPICS), key='u1_topic')
-        st.title('Unit 1 — Introduction to Optimization')
-        st.caption('Interactive Optimization Learning Lab')
+        st.title('Introduction to Optimization')
+        st.caption('A. J. Kulkarni, Optimization Methods and Algorithms (2025), Chapter 1')
         st.subheader(topic)
-        st.caption('Textbook reference: ' + self.TOPICS[topic])
+        st.caption('Reference: ' + self.TOPICS[topic])
         st.info(self.EXPLANATIONS[topic])
         labs = VisualLabs()
         if topic == 'Problem Formulation':
@@ -74,7 +74,7 @@ class UnitOneLab:
             labs.aquarium(st)
             return
         if topic == 'Feasible Regions':
-            st.write('A feasible point satisfies every constraint and bound. Inequalities are active at zero, inactive below zero, violated above zero. Equality is satisfied at zero; the textbook prose has a sign error.')
+            st.write('A feasible point satisfies every constraint and bound. Inequalities are active at zero, inactive below zero, violated above zero. Equality is satisfied at zero; a nonzero equality residual violates the constraint.')
             labs.region(st)
             x = st.slider('Equality example: x',0.,5.,2.,key='u1_eqx')
             y = st.slider('Equality example: y',0.,5.,3.,key='u1_eqy')
@@ -105,19 +105,8 @@ class UnitOneLab:
             return
         st.write('Optimization workflow: identify and understand → formulate → select solution method → validate. Examples include minimizing travel time, maximizing efficiency and reducing production cost.')
         st.write('Optimization seeks the best feasible decision according to an objective function.')
-        st.latex(r'f(x)=(x-a)^2,\quad -5\leq x\leq 5')
-        st.caption('Illustrative example: move the minimum and explore the objective value.')
-        st.session_state.setdefault('u1_center', 1.0)
-        center = st.slider('Minimum location (a)', -4.0, 4.0, step=0.25, key='u1_center')
-        st.session_state.setdefault('u1_point', 0.0)
-        point = st.slider('Selected decision (x)', -5.0, 5.0, step=0.25, key='u1_point')
-        st.plotly_chart(self.figure(center, point), width='stretch', key='u1_plot')
-        st.caption('The horizontal axis is the decision and the vertical axis is its objective value. Move the selected point toward the bottom of the curve to reduce the objective; moving a shifts the optimum itself.')
-        st.metric('Selected objective value', f'{(point-center)**2:.4g}')
-        st.caption(f'Global minimum: x = {center:g}, f(x) = 0.')
-        with st.expander('Mathematical explanation'):
-            st.latex(r"f'(x)=2(x-a),\quad f''(x)=2")
-            st.write('The squared difference is nonnegative and is zero at x = a.')
+        st.caption('Explore the objective and stationary point using exercises 1.11, 1.12 and 1.4.')
+        labs.extrema(st)
 
     # // Function Name : practice
     # // Description   : Render chapter exercises and formative feedback.
@@ -151,11 +140,12 @@ class UnitOneLab:
         elif exercise.startswith('1.4'): labs.extrema(st)
         elif exercise.startswith('1.5'):
             st.write('The objective is to minimize surface area while meeting a minimum volume and dimensional limits. The volume surface shows why no allowed radius and height can reach the required 500 cm³.')
-            st.latex(r'V=\pi r^2h,\quad S=2\pi r^2+2\pi rh')
+            st.latex(r'\min S=2\pi r^2+2\pi rh,\quad \pi r^2h\geq500,\quad 0<r\leq2.5,\quad 0<h\leq20')
             r=st.slider('Radius',0.,2.5,2.5,key='u1_cyr'); h=st.slider('Height',0.,20.,20.,key='u1_cyh')
             st.metric('Volume',f'{np.pi*r*r*h:.4g}'); st.metric('Closed surface area',f'{2*np.pi*r*(r+h):.4g}')
             st.warning('Infeasible as printed: maximum volume is 125π ≈ 392.7 cm³, below 500 cm³. Closed cylinder assumed for surface area.')
             rr,hh=np.meshgrid(np.linspace(0,2.5,40),np.linspace(0,20,40)); fig=go.Figure(go.Surface(x=rr,y=hh,z=np.pi*rr**2*hh)); fig.update_layout(scene=dict(xaxis_title='Radius',yaxis_title='Height',zaxis_title='Volume')); st.plotly_chart(fig,width='stretch',key='u1_cylinder')
+            area=go.Figure(go.Surface(x=rr,y=hh,z=2*np.pi*rr*(rr+hh),name='Surface area')); area.update_layout(scene=dict(xaxis_title='Radius',yaxis_title='Height',zaxis_title='Surface area')); st.plotly_chart(area,width='stretch',key='u1_cylinder_area')
         elif exercise.startswith('1.6'): st.write('Mileage, maintenance cost and carrying capacity can all affect profit; actual profit requires a cost/revenue model.')
         elif exercise.startswith('1.13'):
             st.write('Express length as 2w − 5 and height as w − 2, then multiply by width. The curve shows volume increasing as the box grows; positive dimensions require w > 2.5.')

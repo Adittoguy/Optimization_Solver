@@ -47,10 +47,10 @@ class UnitOneValidation(unittest.TestCase):
         """Serialize real figures and check all widget keys per render."""
         scenarios=[(topic,{}) for topic in UnitOneLab.TOPICS]
         scenarios += [('Local & Global Optima',{'u1_ext':v}) for v in ('Cubic (1.12)','Projectile (1.4)')]
-        scenarios += [('Convexity',{'u1_cv':v,'u1_set_kind':'Annulus (ring)'}) for v in ('Concave quadratic','Non-convex sine')]
+        scenarios += [('Convexity',{'u1_cv':v,'u1_set_kind':'Annulus (ring)'}) for v in ('Projectile (1.4)','Cubic (1.12)')]
         scenarios += [('Continuous, Discrete & Mixed Variables',{'u1_var':v}) for v in ('Discrete','Mixed')]
         scenarios += [('Practice Exercises',{'u1_exercise':v}) for v in ('1.3 / 1.15 Tour counts','1.4 / 1.11 / 1.12 Functions','1.5 Cylinder','1.6 Truck profit','1.13 Dumping box','1.14 TV production')]
-        scenarios += [('Problem Formulation',{'u1_bcut':v,'u1_acap':100}) for v in (0.,1.)]
+        scenarios += [('Problem Formulation',{'u1_bcut':v}) for v in (0.,1.)]
         for topic, overrides in scenarios:
             with self.subTest(topic=topic,overrides=overrides):
                 st=MagicMock(); st.session_state={}; st.sidebar.radio.return_value=topic

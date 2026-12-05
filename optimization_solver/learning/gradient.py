@@ -103,6 +103,19 @@ class GradientProblem:
                     alpha=a, curvature=second.subs(self.alpha,a), residual=first.subs(self.alpha,a),
                     updated=updated, value=self.value(updated))
 
+    # // Function Name : stationary_message
+    # // Description   : Distinguish gradient stopping from minimum certification.
+    # // Input         : self, point
+    # // Output        : Stop explanation
+    # // Author        : Aditya Bhaskar Sanap
+    # // Date          : 05/12/2026
+    def stationary_message(self, point):
+        """Explain the gradient stop without certifying a nonminimum."""
+        h = sp.hessian(self.expression, self.variables).subs(dict(zip(self.variables, point)))
+        if h.is_positive_semidefinite is False:
+            return 'Gradient accuracy satisfied, but negative curvature rules out a local minimum at this point.'
+        return 'Gradient accuracy satisfied; stationary candidate, not a certified minimum.'
+
     # // Function Name : steepest
     # // Description   : Execute textbook steps 1–6; return every update and explicit stop status.
     # // Input         : self, point, epsilon, max_iterations
@@ -119,7 +132,7 @@ class GradientProblem:
             c = self.gradient.subs(dict(zip(self.variables,x)))
             norm = math.sqrt(float(c.dot(c)))
             if norm <= epsilon:
-                return dict(rows=rows, point=x, value=self.value(x), norm=norm, converged=True, message='Gradient accuracy satisfied; stationary candidate.')
+                return dict(rows=rows, point=x, value=self.value(x), norm=norm, converged=True, message=self.stationary_message(x))
             if k == max_iterations:
                 break
             d = -c
@@ -152,7 +165,7 @@ class GradientProblem:
             norm = math.sqrt(float(c.dot(c)))
             result = dict(rows=rows,point=x,value=self.value(x),norm=norm,converged=norm<=epsilon)
             if norm<=epsilon:
-                return dict(result,message='Gradient accuracy satisfied; stationary candidate.')
+                return dict(result,message=self.stationary_message(x))
             if k==max_iterations:
                 return dict(result,message='Iteration limit reached.')
             beta = sp.S.Zero if k==0 else c.dot(c)/previous_c.dot(previous_c)

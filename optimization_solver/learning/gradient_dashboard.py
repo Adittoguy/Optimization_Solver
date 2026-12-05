@@ -31,7 +31,8 @@ class GradientDashboard:
             source=st.text_input('Objective expression','x1^2+x2^2',key='u3_expr')
             point=st.text_input('Initial point','(1,1)',key='u3_start')
             eps=st.number_input('Accuracy',min_value=1e-12,value=.09,format='%.12g',key='u3_eps')
-            limit=st.number_input('Maximum iterations',min_value=1,max_value=100,value=40,key='u3_limit')
+            with st.expander('Advanced settings'):
+                limit=st.number_input('Maximum iterations',min_value=1,max_value=100,value=40,key='u3_limit')
             question=f'{goal} f(x) = {source} with initial point {point} and accuracy {eps} for {limit} iterations'
             st.code(question,language=None)
         graphs=st.sidebar.checkbox('Generate graphs',True,key='u3_graphs')
@@ -53,7 +54,7 @@ class GradientDashboard:
         st.subheader('Method recommendations'); st.table(recs)
         st.caption('Recommended: preferred for this structure. Applicable: meets requirements. Conditional: local search with no guaranteed valid analytical step.')
         method=st.selectbox('Method to solve',list(solver.METHODS)+['Compare both methods'],index=1,key='u3_method')
-        if st.button('Solve problem',key='u3_solve'):
+        if st.button('Solve optimization problem',key='u3_solve',type='primary'):
             try:
                 methods=solver.METHODS if method=='Compare both methods' else (method,)
                 st.session_state['u3_completed']=(question,method,[(m,*solver.solve(request,m)) for m in methods])
@@ -89,8 +90,8 @@ class GradientDashboard:
         cols[0].metric('Estimated decision variables',format_value(tuple(float(v) for v in r['point']),6))
         cols[1].metric('Objective value',format_value(sign*float(r['value']),6))
         cols[2].metric('Iterations',len(r['rows']))
-        (st.success if r['converged'] else st.warning)(r['message'])
-        st.caption(f"Gradient length: {r['norm']:.6g}. Convergence does not guarantee global optimality.")
+        (st.success if r['converged'] and 'rules out' not in r['message'] else st.warning)(r['message'])
+        st.caption(f"Gradient length: {r['norm']:.6g}. Gradient stopping alone does not establish local or global optimality.")
         analysis_tab, iterations_tab, graphs_tab, downloads_tab = st.tabs(['Analysis', 'Iterations', 'Graphs', 'Downloads'])
         with analysis_tab:
             original=request['problem']
@@ -102,7 +103,7 @@ class GradientDashboard:
             st.latex('H='+sp.latex(sp.hessian(original.expression,original.variables)))
             with st.expander('Developer details'):
                 st.code(str(original.expression),language=None)
-                st.write({'converged':r['converged'],'updates':len(r['rows']),'effective_objective':str(p.expression)})
+                st.table([{'Parameter':'Converged','Value':str(r['converged'])},{'Parameter':'Updates','Value':str(len(r['rows']))},{'Parameter':'Effective objective','Value':str(p.expression)}])
         frame=solver.table(r,sign)
         with iterations_tab:
             st.dataframe(display_frame(frame,6),width='stretch',hide_index=True)

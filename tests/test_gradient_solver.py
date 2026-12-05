@@ -108,6 +108,6 @@ class SolverTests(unittest.TestCase):
     # // Date          : 05/12/2026
     def test_exercise_ui(self):
         """Render all exercise content and five quiz items."""
-        st=Mock(); st.radio.side_effect=['Textbook Examples & Exercises']+['True']*5
+        st=Mock(); st.radio.side_effect=['Examples & Exercises']+['True']*5
         st.expander.return_value.__enter__=Mock(); st.expander.return_value.__exit__=Mock(return_value=False)
         UnitThreeLab().render(st); self.assertEqual(st.radio.call_count,6); self.assertEqual(st.code.call_count,6)

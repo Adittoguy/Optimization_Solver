@@ -1,6 +1,7 @@
 """Real Streamlit widget integration checks, when Streamlit is installed."""
 import unittest
 from pathlib import Path
+from optimization_solver.learning.navigation import UnitNavigation
 try:
     from streamlit.testing.v1 import AppTest
 except ImportError:
@@ -21,14 +22,17 @@ class StreamlitHarmonizationTests(unittest.TestCase):
         """Verify real session-state rules during repeated workspace transitions."""
         app=AppTest.from_file(str(Path(__file__).resolve().parents[1] / 'app.py'),default_timeout=60).run()
         self.assertFalse(app.exception)
-        self.assertIn('Unit 2 — Single Variable Optimization Methods', app.sidebar.radio(key='nav_unit').options)
-        app.radio(key='u2_workspace').set_value('Textbook Examples & Exercises').run()
+        self.assertEqual(list(app.sidebar.radio(key='nav_unit').options), list(UnitNavigation.UNITS))
+        self.assertEqual(app.sidebar.radio(key='nav_unit').value, UnitNavigation.UNITS[0])
+        app.sidebar.radio(key='nav_unit').set_value(UnitNavigation.UNITS[1]).run()
+        self.assertFalse(app.exception)
+        app.radio(key='u2_workspace').set_value('Examples & Exercises').run()
         self.assertFalse(app.exception)
         app.button(key='u2_ex_load_0').click().run()
         self.assertFalse(app.exception)
         self.assertEqual(app.radio(key='u2_workspace').value,'Numerical Solver')
         self.assertIn('20-2*x',app.text_area(key='question').value)
-        app.sidebar.radio(key='nav_unit').set_value('Unit 3 — Gradient-Based Methods').run()
+        app.sidebar.radio(key='nav_unit').set_value(UnitNavigation.UNITS[2]).run()
         self.assertFalse(app.exception)
         for _ in range(2):
             app.sidebar.button(key='u3_solver_load').click().run()
@@ -38,7 +42,7 @@ class StreamlitHarmonizationTests(unittest.TestCase):
         app.button(key='u3_solve').click().run()
         self.assertFalse(app.exception)
         self.assertEqual([tab.label for tab in app.tabs],['Analysis','Iterations','Graphs','Downloads'])
-        app.sidebar.radio(key='nav_unit').set_value('Unit 2 — Single Variable Optimization Methods').run()
+        app.sidebar.radio(key='nav_unit').set_value(UnitNavigation.UNITS[1]).run()
         self.assertFalse(app.exception)
-        app.sidebar.radio(key='nav_unit').set_value('Unit 3 — Gradient-Based Methods').run()
+        app.sidebar.radio(key='nav_unit').set_value(UnitNavigation.UNITS[2]).run()
         self.assertFalse(app.exception)

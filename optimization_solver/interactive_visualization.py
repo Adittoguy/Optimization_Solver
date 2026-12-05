@@ -89,11 +89,13 @@ class InteractiveVisualizer(OptimizationVisualizer):
             past=np.array([tuple(r[k]) for r in rows[:step] for k in ('previous','point') if r.get(k) is not None]); u,v=past.T
             if surface:
                 fig.add_trace(go.Surface(x=x,y=y,z=z,opacity=.75,name='Objective'))
-                fig.add_trace(go.Scatter3d(x=u,y=v,z=self._values(self.expression,u,v),mode='lines+markers',name='Recorded path'))
+                fig.add_trace(go.Scatter3d(x=u,y=v,z=self._values(self.expression,u,v),mode='lines+markers',name='Recorded path',line=dict(width=6,color='#f59e0b'),marker=dict(size=4)))
+                fig.add_trace(go.Scatter3d(x=[u[0],u[-1]],y=[v[0],v[-1]],z=self._values(self.expression,np.array([u[0],u[-1]]),np.array([v[0],v[-1]])),mode='markers+text',text=['Start','Current'],textposition='top center',marker=dict(size=7,color=['#2563eb','#10b981']),name='Start / current'))
                 fig.update_layout(scene=dict(xaxis_title=str(self.variables[0]),yaxis_title=str(self.variables[1]),zaxis_title='f(x,y)'))
             else:
                 fig.add_trace(go.Contour(x=x,y=y,z=z,name='Objective'))
                 fig.add_trace(go.Scatter(x=u,y=v,mode='lines+markers',name='Recorded path'))
+                fig.add_scatter(x=[u[0],u[-1]],y=[v[0],v[-1]],mode='markers+text',text=['Start','Current'],textposition='top center',marker=dict(size=10,color=['#2563eb','#10b981']),name='Start / current')
                 if row.get('pattern_point') is not None:
                     q=row['pattern_point']; fig.add_trace(go.Scatter(x=[q[0]],y=[q[1]],mode='markers',marker=dict(symbol='diamond',size=12),name='Pattern trial'))
                 fig.update_layout(xaxis_title=str(self.variables[0]),yaxis_title=str(self.variables[1]))

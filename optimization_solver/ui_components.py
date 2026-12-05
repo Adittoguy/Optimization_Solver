@@ -13,16 +13,14 @@ def display_frame(frame, digits=6):
     return frame.apply(lambda col: col.map(lambda v: format_value(v,digits)))
 
 # // Function Name : record_table
-# // Description   : Present recorded fields and retain raw details.
+# // Description   : Present recorded fields as readable parameter rows.
 # // Input         : See signature
 # // Output        : See docstring
 # // Author        : Aditya Bhaskar Sanap
 # // Date          : 02/12/2026
 def record_table(st, row, digits=6):
-    """Render a parameter table and optional original JSON."""
+    """Render a parameter table without raw JSON."""
     st.table([{'Parameter': LABELS.get(k,k.replace('_',' ').capitalize()), 'Value':format_value(v,digits)} for k,v in row.items()])
-    with st.expander('Developer details — iteration data'):
-        st.json(row)
 
 # // Function Name : compact_figure
 # // Description   : Use concise numeric ticks and hover labels.

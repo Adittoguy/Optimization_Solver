@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.2.0-rc.1 — 2026-12-05
+
+- Include Units 4 and 5, shared graphical workspace, Simplex, sensitivity diagnostics, exports and harmonized student-facing UI.
+- Use canonical navigation labels in real Streamlit integration tests.
+- Add optional clipped 3D constraint boundary planes for bounded full-dimensional feasible solids.
+- Regression suite: 141 tests, 139 passed, 2 skipped (Streamlit unavailable). Stable release pending local acceptance.
+
+
 ## 1.1.0 — 2026-12-05
 
 - Add Unit 3 gradient-based learning and solver workspaces, analytical line search, Steepest Descent and Fletcher–Reeves Conjugate Gradient.

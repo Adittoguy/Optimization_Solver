@@ -104,7 +104,7 @@ class GradientBatchTests(unittest.TestCase):
         """Render both presets in each section and serialize every Plotly chart."""
         for section in ['Introduction','3.1','3.2','3.3']:
             for idx in [0,1]:
-                st=Mock(); st.radio.side_effect=lambda label,options,**kw: options[idx]
+                st=Mock(); st.expander.side_effect=lambda *a,**kw: __import__("contextlib").nullcontext(); st.radio.side_effect=lambda label,options,**kw: options[idx]
                 st.slider.side_effect=lambda label,lo,hi,value,**kw:value
                 st.text_input.side_effect=lambda label,value,**kw:value
                 st.number_input.side_effect=lambda label,**kw:kw['value']

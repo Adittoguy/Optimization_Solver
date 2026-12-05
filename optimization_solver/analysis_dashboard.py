@@ -4,7 +4,7 @@ import numpy as np
 import sympy as sp
 import plotly.graph_objects as go
 from .number_formatter import format_value
-from .ui_components import compact_figure
+from .ui_components import compact_figure, record_table
 from .expression_parser import ExpressionParser
 
 
@@ -103,4 +103,4 @@ class AnalysisDashboard:
             st.markdown('**Second derivative / Hessian**'); st.latex(sp.latex(h[0,0] if len(xs)==1 else h))
             for note in profile.notes: st.caption(note)
         with st.expander('Developer details'):
-            st.json(asdict(profile))
+            record_table(st, asdict(profile), digits)

@@ -68,8 +68,11 @@ class GradientLabs:
         a=np.linspace(low[0],high[0],65); b=np.linspace(low[1],high[1],65)
         X,Y=np.meshgrid(a,b); fn=sp.lambdify(problem.variables,problem.expression,'numpy'); Z=np.broadcast_to(fn(X,Y),X.shape)
         contour=go.Figure(go.Contour(x=a,y=b,z=Z)); contour.add_scatter(x=p[:,0],y=p[:,1],mode='lines+markers',name='Search path')
-        contour.update_layout(xaxis_title='x1',yaxis_title='x2')
+        contour.add_scatter(x=p[[0,-1],0],y=p[[0,-1],1],mode='markers+text',text=['Start','Last point'],textposition='top center',marker=dict(size=10,color=['#2563eb','#10b981']),name='Start / last')
+        contour.update_layout(xaxis_title=str(problem.variables[0]),yaxis_title=str(problem.variables[1]))
         surface=go.Figure(go.Surface(x=X,y=Y,z=Z)); surface.add_scatter3d(x=p[:,0],y=p[:,1],z=np.broadcast_to(fn(p[:,0],p[:,1]),(len(p),)),mode='lines+markers',name='Search path')
+        surface.add_scatter3d(x=p[[0,-1],0],y=p[[0,-1],1],z=np.broadcast_to(fn(p[[0,-1],0],p[[0,-1],1]),(2,)),mode='markers+text',text=['Start','Last point'],marker=dict(size=6,color=['#2563eb','#10b981']),name='Start / last')
+        surface.update_layout(scene=dict(xaxis_title=str(problem.variables[0]),yaxis_title=str(problem.variables[1]),zaxis_title='f(x)'))
         st.plotly_chart(contour,width='stretch',key=key+'_contour'); st.caption('Contour lines connect equal objective values; markers show successive points or the proposed direction.')
         st.plotly_chart(surface,width='stretch',key=key+'_surface'); st.caption('The surface shows the objective height and the path across it.')
 
@@ -85,7 +88,7 @@ class GradientLabs:
             self.intro(st); return
         if section not in self.PRESETS:
             return
-        idx=st.radio('Textbook example', (0,1),format_func=lambda i: f'Example 3.{i+1}',key='u3_example_'+section)
+        idx=st.radio('Worked example', (0,1),format_func=lambda i: f'Example 3.{i+1}',key='u3_example_'+section)
         source, point, direction=self.PRESETS[section][idx]
         key='u3_'+section+'_'+str(idx)
         source=st.text_input('Objective f(x)',source,key=key+'_f')
@@ -94,7 +97,8 @@ class GradientLabs:
             direction=st.text_input('Direction (comma separated)',direction,key=key+'_d')
         else:
             epsilon=st.number_input('Accuracy ε',min_value=.000001,value=.09,format='%.6f',key=key+'_eps')
-            limit=st.number_input('Maximum iterations',min_value=1,max_value=100,value=40,key=key+'_limit')
+            with st.expander('Advanced settings'):
+                limit=st.number_input('Maximum iterations',min_value=1,max_value=100,value=40,key=key+'_limit')
         if not st.checkbox('Calculate and display solution',value=False,key=key+'_run'):
             return
         try:

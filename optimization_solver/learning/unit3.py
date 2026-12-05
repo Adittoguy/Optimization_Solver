@@ -15,16 +15,16 @@ class UnitThreeLab:
     # // Date          : 05/12/2026
     def render(self, st):
         """Display textbook-aligned theory and explicitly mark pending solvers."""
-        st.header("Unit 3 — Gradient-Based Methods for Non-linear Problems")
+        st.title("Gradient-Based Methods for Nonlinear Problems")
         st.caption(SOURCE)
-        mode = st.radio("Unit 3 workspace", ("Numerical Solver", "Learn the Methods", "Textbook Examples & Exercises"), key="u3_workspace", horizontal=True)
+        mode = st.radio("Workspace", ("Numerical Solver", "Learn the Methods", "Examples & Exercises"), key="u3_workspace", horizontal=True)
         if mode == "Numerical Solver":
             GradientDashboard().render(st)
-            with st.expander("Textbook discrepancies and mathematical clarifications"):
+            with st.expander("Mathematical clarifications"):
                 for page, note in DISCREPANCIES:
                     st.write(f"Page {page}: {note}")
             return
-        if mode == "Textbook Examples & Exercises":
+        if mode == "Examples & Exercises":
             self.exercises(st)
             return
         self.learn(st)
@@ -40,7 +40,7 @@ class UnitThreeLab:
         topic = st.selectbox("Chapter topic", tuple(TOPICS), key="u3_topic")
         pages, explanation, formulas, steps = TOPICS[topic]
         st.subheader(topic)
-        st.caption(f"Textbook pages {pages}")
+        st.caption(f"Reference pages {pages}")
         st.write(explanation)
         for formula in formulas:
             st.latex(formula)
@@ -50,7 +50,7 @@ class UnitThreeLab:
                 st.write(f"Step {index}: {step}")
         section = topic.split()[0]
         if section in EXAMPLES:
-            st.markdown("**Textbook worked example inputs**")
+            st.markdown("**Worked example inputs**")
             for example in EXAMPLES[section]:
                 st.write(example)
         if topic == "Exercise 3":
@@ -61,8 +61,8 @@ class UnitThreeLab:
         if section in ("Introduction", "3.1", "3.2", "3.3"):
             GradientLabs().render(st, section)
         else:
-            st.info("Use Numerical Solver to solve and compare the methods, or Textbook Examples & Exercises for practice.")
-        with st.expander("Textbook discrepancies and mathematical clarifications"):
+            st.info("Use Numerical Solver to solve and compare the methods, or Examples & Exercises for practice.")
+        with st.expander("Mathematical clarifications"):
             for page, note in DISCREPANCIES:
                 st.write(f"Page {page}: {note}")
 

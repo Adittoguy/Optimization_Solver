@@ -2,9 +2,11 @@
 
 **A modular Python platform for numerical optimization, symbolic mathematics and interactive algorithm visualization.**
 
-![Python](https://img.shields.io/badge/Python-3.10%2B-3776AB?logo=python&logoColor=white) ![Streamlit](https://img.shields.io/badge/UI-Streamlit-FF4B4B?logo=streamlit&logoColor=white) ![Plotly](https://img.shields.io/badge/Visualization-Plotly-3F4F75?logo=plotly&logoColor=white) ![Tests](https://img.shields.io/badge/Tests-84%20passed%20%2F%201%20skipped-blue) ![Status](https://img.shields.io/badge/Status-v1.1.0-blue)
+![Python](https://img.shields.io/badge/Python-3.10%2B-3776AB?logo=python&logoColor=white) ![Streamlit](https://img.shields.io/badge/UI-Streamlit-FF4B4B?logo=streamlit&logoColor=white) ![Plotly](https://img.shields.io/badge/Visualization-Plotly-3F4F75?logo=plotly&logoColor=white) ![Tests](https://img.shields.io/badge/Tests-139%20passed%20%2F%202%20skipped-blue) ![Status](https://img.shields.io/badge/Status-v1.2.0--rc.1-blue)
 
 Developed by **Aditya Bhaskar Sanap**
+
+**Release candidate 1.2.0:** Units 1–5 are included. Stable release requires the two real Streamlit integration tests and local visual/download acceptance checks to pass.
 
 ## Contents
 
@@ -25,7 +27,7 @@ Developed by **Aditya Bhaskar Sanap**
 
 ## Overview
 
-The Intelligent Optimization Solver is an educational and engineering application that implements nine Unit 2 numerical methods and two Unit 3 gradient-based methods using object-oriented Python. It connects symbolic differentiation, numerical iteration, rule-based question analysis, reporting and interactive visualization in one workflow.
+The Intelligent Optimization Solver is an educational and engineering application that implements nine Unit 2 numerical methods and two Unit 3 gradient-based methods using object-oriented Python, alongside graphical constrained optimization and linear programming. It connects symbolic differentiation, numerical iteration, rule-based question analysis, reporting and interactive visualization in one workflow.
 
 Unlike a chatbot that generates numerical answers as text, this project computes solutions using explicitly implemented algorithms. Users can inspect recorded iterations, understand convergence and download results for further analysis. The application runs locally without an LLM, API key or external computation service once dependencies are installed.
 

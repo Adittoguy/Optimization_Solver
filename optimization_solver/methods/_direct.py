@@ -9,7 +9,7 @@ from ._common import validate, interval, objective, finish, OptimizationResult, 
 # //  Input           :   method, expression, initial, alpha, delta, tolerance, max_iterations, pattern
 # //  Output          :   See function docstring and return value.
 # //  Author          :   Aditya Bhaskar Sanap
-# //  Date            :   01/12/2026
+# //  Date            :   05/12/2026
 # //
 # /////////////////////////////////////////////////////////////////////////////////////////////////
 def direct_search(method, expression, initial, alpha, delta, tolerance, max_iterations, pattern):
@@ -26,7 +26,7 @@ def direct_search(method, expression, initial, alpha, delta, tolerance, max_iter
     # //  Input           :   point
     # //  Output          :   See function docstring and return value.
     # //  Author          :   Aditya Bhaskar Sanap
-    # //  Date            :   01/12/2026
+    # //  Date            :   05/12/2026
     # //
     # /////////////////////////////////////////////////////////////////////////////////////////////////
     def trial(point):
@@ -36,19 +36,19 @@ def direct_search(method, expression, initial, alpha, delta, tolerance, max_iter
     # /////////////////////////////////////////////////////////////////////////////////////////////////
     # //
     # //  Function Name   :   explore
-    # //  Description     :   Try positive then negative coordinate moves; retain strict improvements.
+    # //  Description     :   Try positive then negative coordinate moves; retain non-increasing moves.
     # //  Input           :   point, value, step
     # //  Output          :   See function docstring and return value.
     # //  Author          :   Aditya Bhaskar Sanap
-    # //  Date            :   01/12/2026
+    # //  Date            :   05/12/2026
     # //
     # /////////////////////////////////////////////////////////////////////////////////////////////////
     def explore(point,value,step):
-        """Try positive then negative coordinate moves; retain strict improvements."""
+        """Try positive then negative coordinate moves; retain non-increasing moves."""
         for j in range(len(point)):
             for sign in (1,-1):
                 candidate=list(point); candidate[j]+=sign*step; candidate=tuple(candidate); v=trial(candidate)
-                if v<value: point,value=candidate,v; break
+                if v<=value: point,value=candidate,v; break
         return point,value
     for i in range(max_iterations):
         old=x; oldfx=fx; x,fx=explore(x,fx,alpha); pattern_point=None
@@ -59,6 +59,6 @@ def direct_search(method, expression, initial, alpha, delta, tolerance, max_iter
                 if cv<fx: x,fx=candidate,cv
         r.iterations.append(dict(iteration=i+1,alpha=alpha,previous=old,point=x,fx=fx,pattern_point=pattern_point))
         if fx<oldfx: continue
-        if alpha<=tolerance: return finish(r,f,x,True,'No improving coordinate move at tolerance.')
+        if alpha<=tolerance: return finish(r,f,x,True,'Step-size stopping criterion reached; global optimality is not certified.')
         alpha=max(tolerance,alpha-delta)
     return finish(r,f,x,False,'Iteration limit.')

@@ -61,7 +61,7 @@ class HarmonizationTests(unittest.TestCase):
         st.radio.side_effect=['Numerical Solver','Natural language']; st.sidebar.button.return_value=False; st.button.return_value=False
         st.text_area.return_value=q; st.sidebar.slider.return_value=6
         render_solver(st)
-        st.title.assert_called_once_with('Intelligent Optimization Solver')
+        st.title.assert_called_once_with('Single Variable Optimization Methods')
         for call in st.caption.call_args_list:
             self.assertNotIn('Aditya Bhaskar Sanap', str(call))
             self.assertNotIn('M.Tech AIOM', str(call))
