@@ -135,7 +135,18 @@ def main():
 def render_solver(st):
     """Render the unchanged numerical solver interface."""
     st.title('Intelligent Optimization Solver')
-    st.caption('OPtimization methods • M.Tech AIOM • Aditya Bhaskar Sanap')
+    from optimization_solver.learning.unit2 import UnitTwoLab
+    st.caption('A. J. Kulkarni, Optimization Methods and Algorithms (2025), Chapter 2')
+    workspace = st.radio('Unit 2 workspace', ('Numerical Solver','Learn the Methods','Textbook Examples & Exercises'), horizontal=True, key='u2_workspace')
+    if workspace != 'Numerical Solver':
+        UnitTwoLab().render(st, workspace, EXAMPLES)
+        return
+    pending = st.session_state.pop('u2_pending_question', None)
+    if pending is not None:
+        st.session_state['question'] = pending
+        st.session_state['input_mode'] = 'Natural language'
+        for state_key in ('function_profile','comparison','completed'):
+            st.session_state.pop(state_key,None)
     example = st.sidebar.selectbox('Example library', list(EXAMPLES))
     load_example = st.sidebar.button('Load Example', key='load_example')
     if load_example or 'question' not in st.session_state:

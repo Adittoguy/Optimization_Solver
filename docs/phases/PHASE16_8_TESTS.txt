@@ -1,0 +1,175 @@
+test_cases (test_analyzer.AnalyzerTests.test_cases)
+Check explicit methods, automatic selection and invalid inputs. ... ok
+test_examples (test_app.AppTests.test_examples)
+Check convergence and report bytes for each example. ... ok
+test_graph_download (test_app.AppTests.test_graph_download)
+Check graph bytes survive temporary directory cleanup. ... ok
+test_five_questions (test_comparison.ComparisonTests.test_five_questions)
+Check convergence and objective accuracy on the supplied examples. ... ok
+test_maximization (test_comparison.ComparisonTests.test_maximization)
+Compare maximizers using restored objective values. ... ok
+test_override (test_comparison.ComparisonTests.test_override)
+Keep original requested method by default and reject incompatible overrides. ... ok
+test_policies (test_comparison.ComparisonTests.test_policies)
+Ensure the recommendation priority is selectable. ... ok
+test_dispatch (test_engine.EngineTests.test_dispatch)
+Execute every registered method through the natural language analyzer. ... ok
+test_export (test_engine.EngineTests.test_export)
+Generate real reports and plots in a temporary directory. ... ok
+test_maximize (test_engine.EngineTests.test_maximize)
+Restore objective and derivative signs without modifying internal history. ... ok
+test_missing (test_engine.EngineTests.test_missing)
+Reject incomplete requests. ... ok
+test_invalid_delta (test_fixed_bracketing.TestFixedBracketing.test_invalid_delta)
+Reject a nonpositive step. ... ok
+test_limit (test_fixed_bracketing.TestFixedBracketing.test_limit)
+Verify the evaluation limit. ... ok
+test_monotonic (test_fixed_bracketing.TestFixedBracketing.test_monotonic)
+Verify no interior bracket for a monotonic function. ... ok
+test_textbook (test_fixed_bracketing.TestFixedBracketing.test_textbook)
+Verify the textbook bracket. ... ok
+test_profiles (test_function_analyzer.FunctionAnalyzerTests.test_profiles)
+Check expected evidence across representative functions. ... ok
+test_directions (test_gradient_batch.GradientBatchTests.test_directions)
+Check both corrected textbook directional derivatives. ... ok
+test_invalid (test_gradient_batch.GradientBatchTests.test_invalid)
+Reject unsupported expressions, dimensions and invalid line searches. ... ok
+test_line_examples (test_gradient_batch.GradientBatchTests.test_line_examples)
+Verify exact roots and positive curvature for both examples. ... ok
+test_quartic (test_gradient_batch.GradientBatchTests.test_quartic)
+Check a nonquadratic analytical stationary step. ... ok
+test_stationary_and_limit (test_gradient_batch.GradientBatchTests.test_stationary_and_limit)
+Stop without artificial iterations at stationary points or iteration cap. ... ok
+test_steepest_examples (test_gradient_batch.GradientBatchTests.test_steepest_examples)
+Check first steps, descent and final gradient accuracy. ... ok
+test_ui (test_gradient_batch.GradientBatchTests.test_ui)
+Render both presets in each section and serialize every Plotly chart. ... ok
+test_dashboard (test_gradient_solver.SolverTests.test_dashboard)
+Simulate complete comparison, serialize figures and verify Excel exports. ... ok
+test_exercise_ui (test_gradient_solver.SolverTests.test_exercise_ui)
+Render all exercise content and five quiz items. ... ok
+test_exercises (test_gradient_solver.SolverTests.test_exercises)
+Check early stopping and all four-update comparisons. ... ok
+test_maximum (test_gradient_solver.SolverTests.test_maximum)
+Verify explicit maximization transformation and table sign. ... ok
+test_parser (test_gradient_solver.SolverTests.test_parser)
+Reject unsupported constraints, syntax and parameters. ... ok
+test_quadratics (test_gradient_solver.SolverTests.test_quadratics)
+Verify exact two-step conjugate convergence and recurrence. ... ok
+test_recommendations (test_gradient_solver.SolverTests.test_recommendations)
+Check convex quadratic and nonconvex conditional statuses. ... ok
+test_demos (test_harmonization.HarmonizationTests.test_demos)
+Render each method and serialize its first and final history plots. ... ok
+test_exercises (test_harmonization.HarmonizationTests.test_exercises)
+Check all numerical exercise inputs against the unchanged engine. ... ok
+test_load (test_harmonization.HarmonizationTests.test_load)
+Check pending question consumption before solver widgets are created. ... ok
+test_tabs (test_harmonization.HarmonizationTests.test_tabs)
+Verify both methods, graph toggles and maximization presentation. ... ok
+test_quadratic (test_learning.LearningTests.test_quadratic)
+Check the exact minimum and selected point for multiple centers. ... ok
+test_routing (test_learning.LearningTests.test_routing)
+Route both units without clearing the saved question. ... ok
+test_feedback (test_learning_explanations.LearningExplanationTests.test_feedback)
+Check feedback for correct and incorrect quiz responses. ... ok
+test_topic_coverage (test_learning_explanations.LearningExplanationTests.test_topic_coverage)
+Require a concise explanation for every topic. ... ok
+test_chart_keys (test_learning_keys.LearningKeyTests.test_chart_keys)
+Check both reported collisions through the shared plot helper. ... ok
+test_visual_paths (test_learning_visuals.LearningVisualTests.test_visual_paths)
+Build real Plotly figures using default widget inputs. ... ok
+test_transient_widgets (test_navigation_state.NavigationStateTests.test_transient_widgets)
+Simulate reruns and switches with button and slider state present. ... ok
+test_boundary (test_numerical_validation.NumericalValidation.test_boundary)
+Boundary. ... ok
+test_bounded_reference (test_numerical_validation.NumericalValidation.test_bounded_reference)
+Bounded reference. ... ok
+test_derivative_reference (test_numerical_validation.NumericalValidation.test_derivative_reference)
+Derivative reference. ... ok
+test_direct_reference (test_numerical_validation.NumericalValidation.test_direct_reference)
+Direct reference. ... ok
+test_flat_minimum_not_certified (test_numerical_validation.NumericalValidation.test_flat_minimum_not_certified)
+Flat minimum not certified. ... ok
+test_invalid_controls (test_numerical_validation.NumericalValidation.test_invalid_controls)
+Invalid controls. ... ok
+test_invalid_domain (test_numerical_validation.NumericalValidation.test_invalid_domain)
+Invalid domain. ... ok
+test_iteration_limit (test_numerical_validation.NumericalValidation.test_iteration_limit)
+Iteration limit. ... ok
+test_maximization_all (test_numerical_validation.NumericalValidation.test_maximization_all)
+Maximization all. ... ok
+test_monotonic_no_bracket (test_numerical_validation.NumericalValidation.test_monotonic_no_bracket)
+Monotonic no bracket. ... ok
+test_nonconvex_local (test_numerical_validation.NumericalValidation.test_nonconvex_local)
+Nonconvex local. ... ok
+test_textbook_brackets (test_numerical_validation.NumericalValidation.test_textbook_brackets)
+Textbook brackets. ... ok
+test_derivatives (test_parser.ParserTests.test_derivatives)
+Verify derivatives; return None. ... ok
+test_domain (test_parser.ParserTests.test_domain)
+Verify domain; return None. ... ok
+test_reject_code (test_parser.ParserTests.test_reject_code)
+Verify reject code; return None. ... ok
+test_iterations_and_figures (test_presentation.PresentationTests.test_iterations_and_figures)
+Exercise all example solvers and scalar, contour and surface plots. ... ok
+test_numbers (test_presentation.PresentationTests.test_numbers)
+Check compact values without rounding tiny nonzero numbers to zero. ... ok
+test_recommendations (test_recommendation.RecommendationTests.test_recommendations)
+Verify all nine methods are evaluated and bounds are preserved. ... ok
+test_bad_bracket (test_remaining_methods.RemainingMethodsTests.test_bad_bracket)
+Reject a derivative interval without a minimum crossing. ... ok
+test_bisection (test_remaining_methods.RemainingMethodsTests.test_bisection)
+Verify convergence and known solution. ... ok
+test_budget (test_remaining_methods.RemainingMethodsTests.test_budget)
+Report an exhausted iteration budget. ... ok
+test_goldensectionsearch (test_remaining_methods.RemainingMethodsTests.test_goldensectionsearch)
+Verify convergence and known solution. ... ok
+test_hookejeeves (test_remaining_methods.RemainingMethodsTests.test_hookejeeves)
+Verify convergence and known solution. ... ok
+test_intervalhalving (test_remaining_methods.RemainingMethodsTests.test_intervalhalving)
+Verify convergence and known solution. ... ok
+test_newton_maximum (test_remaining_methods.RemainingMethodsTests.test_newton_maximum)
+Do not certify a maximum as a minimum. ... ok
+test_newtonraphson (test_remaining_methods.RemainingMethodsTests.test_newtonraphson)
+Verify convergence and known solution. ... ok
+test_secant (test_remaining_methods.RemainingMethodsTests.test_secant)
+Verify convergence and known solution. ... ok
+test_univariatesearch (test_remaining_methods.RemainingMethodsTests.test_univariatesearch)
+Verify convergence and known solution. ... ok
+test_variableintervalbracketing (test_remaining_methods.RemainingMethodsTests.test_variableintervalbracketing)
+Verify convergence and known solution. ... ok
+test_empty (test_reporting.ReportingTests.test_empty)
+Handle a failed solver with no iteration history. ... ok
+test_exports (test_reporting.ReportingTests.test_exports)
+Check numeric fidelity, labels and workbook structure. ... ok
+test_precision (test_reporting.ReportingTests.test_precision)
+Reject invalid display precision. ... ok
+test_workspaces (test_streamlit_harmonization.StreamlitHarmonizationTests.test_workspaces)
+Verify real session-state rules during repeated workspace transitions. ... skipped 'Streamlit is not installed'
+test_symbol_assumptions (test_symbol_resolution.SymbolResolutionTests.test_symbol_assumptions)
+Resolve a same-name symbol before differentiating. ... ok
+test_models (test_unit1_models.UnitOneModelTests.test_models)
+Check box, beam, tour counts and closed route length. ... ok
+test_box_grid (test_unit1_validation.UnitOneValidation.test_box_grid)
+Check all combinations of representative sheet sizes. ... ok
+test_counts (test_unit1_validation.UnitOneValidation.test_counts)
+Validate every supported city count. ... ok
+test_production_vertices (test_unit1_validation.UnitOneValidation.test_production_vertices)
+Check continuous optima in both textbook production models. ... ok
+test_render_routes (test_unit1_validation.UnitOneValidation.test_render_routes)
+Serialize real figures and check all widget keys per render. ... ok
+test_content (test_unit3_foundation.UnitThreeTests.test_content)
+Verify step counts and table columns. ... ok
+test_render (test_unit3_foundation.UnitThreeTests.test_render)
+Exercise every chapter rendering branch. ... ok
+test_route (test_unit3_foundation.UnitThreeTests.test_route)
+Ensure Unit 2 is not invoked on Unit 3. ... ok
+test_landscape (test_visualization.VisualizationTests.test_landscape)
+Check contour and surface creation and dimension validation. ... ok
+test_single (test_visualization.VisualizationTests.test_single)
+Check objective, derivative, convergence and interval plots. ... ok
+
+----------------------------------------------------------------------
+Ran 85 tests in 7.017s
+
+OK (skipped=1)

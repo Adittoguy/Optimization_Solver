@@ -1,5 +1,14 @@
 # Changelog
 
+## 1.1.0 — 2026-12-05
+
+- Add Unit 3 gradient-based learning and solver workspaces, analytical line search, Steepest Descent and Fletcher–Reeves Conjugate Gradient.
+- Add Unit 2 learning demonstrations and textbook exercise loaders; harmonize result tabs and mathematical presentation.
+- Fix read-only Streamlit widget state restoration and AppTest path resolution.
+- Rename Unit 2 and remove personal/academic branding from the application header.
+- Freeze accepted Phase 16.8 application code; update release metadata and documentation.
+- Maintainer reports all local tests passed; packaging environment passes 84 of 85 tests, with AppTest skipped.
+
 ## 1.0.0 — 2026-12-05
 
 - Add Unit 1 learning navigation, interactive laboratories, concise explanations and exercise feedback.

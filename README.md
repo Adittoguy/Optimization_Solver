@@ -2,9 +2,9 @@
 
 **A modular Python platform for numerical optimization, symbolic mathematics and interactive algorithm visualization.**
 
-![Python](https://img.shields.io/badge/Python-3.10%2B-3776AB?logo=python&logoColor=white) ![Streamlit](https://img.shields.io/badge/UI-Streamlit-FF4B4B?logo=streamlit&logoColor=white) ![Plotly](https://img.shields.io/badge/Visualization-Plotly-3F4F75?logo=plotly&logoColor=white) ![Tests](https://img.shields.io/badge/Tests-62%20passed-brightgreen) ![Status](https://img.shields.io/badge/Status-v1.0.0-blue)
+![Python](https://img.shields.io/badge/Python-3.10%2B-3776AB?logo=python&logoColor=white) ![Streamlit](https://img.shields.io/badge/UI-Streamlit-FF4B4B?logo=streamlit&logoColor=white) ![Plotly](https://img.shields.io/badge/Visualization-Plotly-3F4F75?logo=plotly&logoColor=white) ![Tests](https://img.shields.io/badge/Tests-84%20passed%20%2F%201%20skipped-blue) ![Status](https://img.shields.io/badge/Status-v1.1.0-blue)
 
-Developed by **Aditya Bhaskar Sanap** · M.Tech AIOM · MIT World Peace University
+Developed by **Aditya Bhaskar Sanap**
 
 ## Contents
 
@@ -25,13 +25,25 @@ Developed by **Aditya Bhaskar Sanap** · M.Tech AIOM · MIT World Peace Universi
 
 ## Overview
 
-The Intelligent Optimization Solver is an educational and engineering application that implements nine classical numerical optimization methods using object-oriented Python. It connects symbolic differentiation, numerical iteration, rule-based question analysis, reporting and interactive visualization in one workflow.
+The Intelligent Optimization Solver is an educational and engineering application that implements nine Unit 2 numerical methods and two Unit 3 gradient-based methods using object-oriented Python. It connects symbolic differentiation, numerical iteration, rule-based question analysis, reporting and interactive visualization in one workflow.
 
 Unlike a chatbot that generates numerical answers as text, this project computes solutions using explicitly implemented algorithms. Users can inspect recorded iterations, understand convergence and download results for further analysis. The application runs locally without an LLM, API key or external computation service once dependencies are installed.
 
 ## Unit 1 — Introduction to Optimization
 
 Select Unit 1 in the sidebar to explore nine learning topics: optimization basics, formulation, feasible regions, local/global optima, convexity, continuous/discrete/mixed variables, multi-objective optimization, combinatorial problems and practice exercises. Each topic combines concise explanations, mathematical notation and interactive examples. The laboratories include sheet-metal box, aquarium, production constraints, beam, truss, Pareto and travelling-salesperson examples. Unit 2 remains the default landing page.
+
+## Unit 2 — Single Variable Optimization Methods
+
+The default unit offers Numerical Solver, Learn the Methods, and Textbook Examples & Exercises. All nine existing methods retain their numerical implementations. Learning demonstrations replay recorded solver iterations; Chapter 2 exercises include load-to-solver controls and explicitly labeled illustrative parameters where necessary.
+
+## Unit 3 — Gradient-Based Methods
+
+The same three workspaces cover descent directions, analytical step-size determination, Steepest Descent and Fletcher–Reeves Conjugate Gradient. The solver supports explicit question templates and structured input, symbolic gradient and Hessian, recommendations, method comparison, and Analysis / Iterations / Graphs / Downloads tabs. CSV, Excel and convergence HTML exports are available. Two-variable objectives support contour and surface views.
+
+Example: `Minimize f(x) = x1^2+2*x2^2-4*x1-2*x1*x2 with initial point (1,1) and accuracy 0.09`. The conjugate gradient solution is (4, 2), objective −8, in two updates.
+
+See [Unit 3 solver documentation](docs/phases/PHASE16_5_TO_7.md) and [cross-unit harmonization](docs/phases/PHASE16_7_2.md).
 
 ## Features
 
@@ -405,7 +417,7 @@ Local environments, caches and generated output should not be committed. Suggest
 
 ## Testing
 
-The v1.0.0 suite contains **62 unittest tests**. The historical Phase 14.5 baseline passed **51 unittest tests** and all 21 built-in examples returned successful solver termination (including bracketing results). Tests cover expression parsing, all nine methods, symbolic variable resolution, question analysis, reports, static plots, engine integration, numerical validation and GUI backend adapters.
+The v1.1.0 suite contains **85 unittest tests**. Release packaging validation passed 84 tests with one real Streamlit AppTest skipped because Streamlit is unavailable in the build environment. The maintainer reported all Phase 16.8 tests passed locally. The v1.0.0 suite contained 62 tests. The historical Phase 14.5 baseline passed **51 unittest tests** and all 21 built-in examples returned successful solver termination (including bracketing results). Tests cover expression parsing, all nine methods, symbolic variable resolution, question analysis, reports, static plots, engine integration, numerical validation and GUI backend adapters.
 
 ```bash
 # Full suite
@@ -442,6 +454,9 @@ Validation includes analytical and SciPy comparisons, invalid domains, reversed 
 | 14.5 | Unit 2 release candidate |
 | 15.1–15.5 | Unit 1 navigation, labs, fixes, explanations and validation |
 | 15.6 | Stable local educational release v1.0.0 |
+| 16.1–16.7 | Unit 3 learning and numerical solver |
+| 16.7.1–16.8 | Session-state fix, harmonization, branding and integration testing |
+| 16.9 | Stable local educational release v1.1.0 |
 
 The project follows modular OOP design, shared result contracts, separate visualization and computation layers, and incremental regression testing. Source functions generally use Python docstrings and Python-compatible C/C++-style documentation headers.
 
@@ -452,7 +467,8 @@ The project follows modular OOP design, shared result contracts, separate visual
 - General constrained optimization and global optimality certification are not implemented. Interval methods require appropriate assumptions, such as unimodality or derivative sign bracketing.
 - Direct-search steps use a shared scalar step size and additive reduction. Unequal per-coordinate steps are not supported by the current implementation.
 - Interactive landscapes support one or two variables; recorded histories omit some trial evaluations.
-- The maintainer reported passing the Phase 15.5 local browser acceptance checklist. Automated rendering tests use simulated widgets; independent browser automation remains pending. Passing unit tests does not establish production readiness.
+- Unit 3 supports unconstrained polynomial objectives of degree at most six and one to ten variables. Positive-ray line search requires a valid improving stationary step; nonquadratic roots may be numerical. No silent conjugate restart or global-optimum guarantee. Maximization minimizes the negative objective; two-variable plots may show that transformed objective.
+- The maintainer reported passing Phase 16.8 local tests, including the previously corrected AppTest. Independent full browser verification remains pending. Passing tests does not establish production readiness.
 - The restricted AST parser is not a resource-isolated security sandbox. Before public hosting, implement resource limits, timeouts, request validation, rate limiting, logging, dependency review and isolated execution. Do not expose the development server directly to untrusted traffic.
 
 ### Troubleshooting
@@ -468,7 +484,7 @@ The project follows modular OOP design, shared result contracts, separate visual
 
 ## Roadmap
 
-- Implement and integrate the remaining four syllabus units.
+- Implement and integrate the remaining syllabus units.
 - Unify cross-unit classification and recommendations.
 - Improved question understanding (currently on hold; retain the numerical engine).
 - Browser-level testing and dedicated visualization regression tests.
@@ -494,4 +510,4 @@ See [Phase 14 documentation](docs/phases/PHASE14_README.md) for scientific notat
 
 ## Stable release
 
-Version `1.0.0` freezes Units 1 and 2 for local educational use. See [release notes](docs/phases/PHASE15_6_RELEASE.md) and [changelog](CHANGELOG.md).
+Version `1.1.0` freezes Units 1–3 for local educational use. See [release notes](docs/phases/PHASE16_9_RELEASE.md) and [changelog](CHANGELOG.md).
