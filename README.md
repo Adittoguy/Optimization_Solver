@@ -2,7 +2,7 @@
 
 **A modular Python platform for numerical optimization, symbolic mathematics and interactive algorithm visualization.**
 
-![Python](https://img.shields.io/badge/Python-3.10%2B-3776AB?logo=python&logoColor=white) ![Streamlit](https://img.shields.io/badge/UI-Streamlit-FF4B4B?logo=streamlit&logoColor=white) ![Plotly](https://img.shields.io/badge/Visualization-Plotly-3F4F75?logo=plotly&logoColor=white) ![Tests](https://img.shields.io/badge/Tests-51%20passed-brightgreen) ![Status](https://img.shields.io/badge/Status-Unit%202%20baseline-blue)
+![Python](https://img.shields.io/badge/Python-3.10%2B-3776AB?logo=python&logoColor=white) ![Streamlit](https://img.shields.io/badge/UI-Streamlit-FF4B4B?logo=streamlit&logoColor=white) ![Plotly](https://img.shields.io/badge/Visualization-Plotly-3F4F75?logo=plotly&logoColor=white) ![Tests](https://img.shields.io/badge/Tests-62%20passed-brightgreen) ![Status](https://img.shields.io/badge/Status-v1.0.0-blue)
 
 Developed by **Aditya Bhaskar Sanap** · M.Tech AIOM · MIT World Peace University
 
@@ -28,6 +28,10 @@ Developed by **Aditya Bhaskar Sanap** · M.Tech AIOM · MIT World Peace Universi
 The Intelligent Optimization Solver is an educational and engineering application that implements nine classical numerical optimization methods using object-oriented Python. It connects symbolic differentiation, numerical iteration, rule-based question analysis, reporting and interactive visualization in one workflow.
 
 Unlike a chatbot that generates numerical answers as text, this project computes solutions using explicitly implemented algorithms. Users can inspect recorded iterations, understand convergence and download results for further analysis. The application runs locally without an LLM, API key or external computation service once dependencies are installed.
+
+## Unit 1 — Introduction to Optimization
+
+Select Unit 1 in the sidebar to explore nine learning topics: optimization basics, formulation, feasible regions, local/global optima, convexity, continuous/discrete/mixed variables, multi-objective optimization, combinatorial problems and practice exercises. Each topic combines concise explanations, mathematical notation and interactive examples. The laboratories include sheet-metal box, aquarium, production constraints, beam, truss, Pareto and travelling-salesperson examples. Unit 2 remains the default landing page.
 
 ## Features
 
@@ -401,7 +405,7 @@ Local environments, caches and generated output should not be committed. Suggest
 
 ## Testing
 
-The Phase 14.5 baseline passed **51 unittest tests** and all 21 built-in examples returned successful solver termination (including bracketing results). Tests cover expression parsing, all nine methods, symbolic variable resolution, question analysis, reports, static plots, engine integration, numerical validation and GUI backend adapters.
+The v1.0.0 suite contains **62 unittest tests**. The historical Phase 14.5 baseline passed **51 unittest tests** and all 21 built-in examples returned successful solver termination (including bracketing results). Tests cover expression parsing, all nine methods, symbolic variable resolution, question analysis, reports, static plots, engine integration, numerical validation and GUI backend adapters.
 
 ```bash
 # Full suite
@@ -436,6 +440,8 @@ Validation includes analytical and SciPy comparisons, invalid domains, reversed 
 | 14–14.3 | Compact UI, examples, graphs and status guide |
 | 14.4 | Textbook differences reviewed; algorithm changes deferred |
 | 14.5 | Unit 2 release candidate |
+| 15.1–15.5 | Unit 1 navigation, labs, fixes, explanations and validation |
+| 15.6 | Stable local educational release v1.0.0 |
 
 The project follows modular OOP design, shared result contracts, separate visualization and computation layers, and incremental regression testing. Source functions generally use Python docstrings and Python-compatible C/C++-style documentation headers.
 
@@ -446,7 +452,7 @@ The project follows modular OOP design, shared result contracts, separate visual
 - General constrained optimization and global optimality certification are not implemented. Interval methods require appropriate assumptions, such as unimodality or derivative sign bracketing.
 - Direct-search steps use a shared scalar step size and additive reduction. Unequal per-coordinate steps are not supported by the current implementation.
 - Interactive landscapes support one or two variables; recorded histories omit some trial evaluations.
-- The full Streamlit browser workflow still requires local acceptance testing. Passing unit tests does not establish production readiness.
+- The maintainer reported passing the Phase 15.5 local browser acceptance checklist. Automated rendering tests use simulated widgets; independent browser automation remains pending. Passing unit tests does not establish production readiness.
 - The restricted AST parser is not a resource-isolated security sandbox. Before public hosting, implement resource limits, timeouts, request validation, rate limiting, logging, dependency review and isolated execution. Do not expose the development server directly to untrusted traffic.
 
 ### Troubleshooting
@@ -486,6 +492,6 @@ Use **Analyze mathematical function** before solving to inspect symbolic propert
 
 See [Phase 14 documentation](docs/phases/PHASE14_README.md) for scientific notation, iteration counts, graph captions, preserved developer JSON and static graph downloads. Apply after Phase 13. Browser verification is required before release.
 
-## Release candidate
+## Stable release
 
-Version `1.0.0-rc.1` freezes the Unit 2 implementation pending local browser acceptance. See [release notes](docs/phases/PHASE14_5_RELEASE.md).
+Version `1.0.0` freezes Units 1 and 2 for local educational use. See [release notes](docs/phases/PHASE15_6_RELEASE.md) and [changelog](CHANGELOG.md).

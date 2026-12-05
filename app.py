@@ -111,16 +111,29 @@ def render_problem_summary(st, analysis, digits=6):
 
 # //////////////////////////////////////////////////////////////
 # // Function Name : main
-# // Description   : Render input, analysis, results and downloads.
+# // Description   : Configure application and dispatch selected unit.
 # // Input         : None
 # // Output        : None
 # // Author        : Aditya Bhaskar Sanap
-# // Date          : 02/12/2026
+# // Date          : 05/12/2026
 # //////////////////////////////////////////////////////////////
 def main():
     """Render the local Streamlit application with session-scoped results."""
     import streamlit as st
     st.set_page_config(page_title='Intelligent Optimization Solver', layout='wide')
+    from optimization_solver.learning.navigation import UnitNavigation
+    UnitNavigation().render(st, render_solver)
+
+# //////////////////////////////////////////////////////////////
+# // Function Name : render_solver
+# // Description   : Render the existing Unit 2 interface.
+# // Input         : st
+# // Output        : None
+# // Author        : Aditya Bhaskar Sanap
+# // Date          : 05/12/2026
+# //////////////////////////////////////////////////////////////
+def render_solver(st):
+    """Render the unchanged numerical solver interface."""
     st.title('Intelligent Optimization Solver')
     st.caption('OPtimization methods • M.Tech AIOM • Aditya Bhaskar Sanap')
     example = st.sidebar.selectbox('Example library', list(EXAMPLES))
@@ -213,7 +226,7 @@ def main():
                 if st.session_state.get('comparison', (None,))[0] == question:
                     from optimization_solver.comparison import MethodComparison
                     runs = st.session_state.comparison[1]
-                    st.dataframe(display_frame(pd.DataFrame(MethodComparison().table(runs)), precision), hide_index=True, use_container_width=True, height=35*(len(runs)+1)+3)
+                    st.dataframe(display_frame(pd.DataFrame(MethodComparison().table(runs)), precision), hide_index=True, width='stretch', height=35*(len(runs)+1)+3)
                     st.caption('Time includes parsing and solver execution; outer iterations and stopping criteria differ. Gap is relative to best observed converged result, not exact error.')
                     import plotly.graph_objects as go
                     fig = go.Figure()
@@ -228,7 +241,7 @@ def main():
                     if fig.data:
                         fig.update_layout(xaxis_title='Iteration', yaxis_title='Recorded convergence value')
                         st.caption('Compares the best objective sample recorded in each outer iteration.')
-                        st.plotly_chart(compact_figure(fig, precision), use_container_width=True)
+                        st.plotly_chart(compact_figure(fig, precision), width='stretch')
             else:
                 selection_blocked = True
                 st.info('No fully eligible method. Review required inputs.')
@@ -266,7 +279,7 @@ def main():
         for warning in a.warnings: st.warning(warning)
     with iterations_tab:
         frame = IterationReporter(r, digits).table()
-        st.dataframe(display_frame(frame,digits), use_container_width=True, hide_index=True)
+        st.dataframe(display_frame(frame,digits), width='stretch', hide_index=True)
     with graphs_tab:
         if r.iterations:
             try:
@@ -277,20 +290,20 @@ def main():
                 row = r.iterations[step-1]
                 st.markdown('**Interactive search diagram**')
                 st.markdown(visual.description(surface))
-                st.plotly_chart(compact_figure(visual.figure(step, surface),digits), use_container_width=True)
+                st.plotly_chart(compact_figure(visual.figure(step, surface),digits), width='stretch')
                 st.markdown('**Iteration details**')
                 record_table(st,row,digits)
                 if len(a.variables)==1 and any(k in row for k in ('derivative','first_derivative')):
                     st.markdown('**Objective curve**')
                     st.markdown('Shows the actual function values at the sampled points, rather than their slopes.')
-                    st.plotly_chart(compact_figure(visual.figure(step, objective_view=True),digits), use_container_width=True)
+                    st.plotly_chart(compact_figure(visual.figure(step, objective_view=True),digits), width='stretch')
                 if 'lower' in row and 'upper' in row:
                     st.markdown('**Interval narrowing**')
                     st.markdown('Shows how the lower and upper search bounds move closer together at each step.')
-                    st.plotly_chart(compact_figure(visual.interval_figure(),digits), use_container_width=True)
+                    st.plotly_chart(compact_figure(visual.interval_figure(),digits), width='stretch')
                 st.markdown('**Objective history**')
                 st.markdown('Shows the best objective sample recorded in each iteration; it need not improve every time.')
-                st.plotly_chart(compact_figure(visual.convergence_figure(),digits), use_container_width=True)
+                st.plotly_chart(compact_figure(visual.convergence_figure(),digits), width='stretch')
             except (ValueError, ImportError) as exc:
                 st.info(f'Interactive view unavailable: {exc}')
         for warning in warnings: st.warning(warning)

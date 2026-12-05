@@ -176,7 +176,7 @@ class RecommendationEngine:
         frame = pd.DataFrame(records, columns=['Method', 'Status', 'Reason'])
         colors = {'Recommended': '#16803c', 'Applicable': '#16803c', 'Preliminary': '#b7791f', 'Conditional': '#b7791f', 'Not applicable': '#888888'}
         styled = frame.style.map(lambda status: 'color: ' + colors.get(status, '#888888') + '; font-weight: 600', subset=['Status'])
-        st.dataframe(styled, hide_index=True, use_container_width=True, height=35 * (len(frame) + 1) + 3)
+        st.dataframe(styled, hide_index=True, width='stretch', height=35 * (len(frame) + 1) + 3)
         st.caption('Policy-based recommendation; actual performance is measured separately.')
         with st.expander('Detailed reasoning'):
             for row in rows:

@@ -86,7 +86,7 @@ class AnalysisDashboard:
                                 fig.add_scatter(x=[x],y=[y],mode='markers',name=f'Stationary: {x:g}')
                         except (ValueError,TypeError,OverflowError): pass
                 st.caption({'Objective':'Shows the objective across the search interval.','First derivative':'Shows slope and stationary point candidates.','Second derivative':'Shows curvature across the search interval.'}[choice])
-                st.plotly_chart(compact_figure(fig,digits),use_container_width=True)
+                st.plotly_chart(compact_figure(fig,digits),width='stretch')
                 x = st.slider('Explore variable',float(bounds[0]),float(bounds[1]),float(sum(bounds)/2),key='analysis_explore_'+str(bounds))
                 for col, label, e in zip(st.columns(3),['Objective','First derivative','Second derivative'],[f,g[0],h[0,0]]):
                     try:
