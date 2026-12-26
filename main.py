@@ -1,8 +1,6 @@
-
 import sympy as sp
 
 from optimization_solver import ExpressionParser
-
 
 # ///////////////////////////////////////////////////////////////////////////////////////////////////
 # //
@@ -14,6 +12,7 @@ from optimization_solver import ExpressionParser
 # //  Date            :   01/12/2026
 # //
 # ///////////////////////////////////////////////////////////////////////////////////////////////////
+
 
 def main() -> None:
     """
@@ -38,37 +37,27 @@ def main() -> None:
     print("First Derivative   :", first_derivative)
     print("Second Derivative  :", second_derivative)
     print("Function Value     :", parser.evaluate(expression, {"x": 3}))
-    
+
     print("----------------------------------------------------------------------------------")
-    
-    from optimization_solver.methods.fixed_bracketing import (
-    FixedIntervalBracketing
-    )
+
+    from optimization_solver.methods.fixed_bracketing import FixedIntervalBracketing
 
     solver = FixedIntervalBracketing()
 
-    result = solver.solve(
-        expression="x**2 + 54/x",
-        lower=1,
-        upper=6,
-        delta=0.5
-    )
+    result = solver.solve(expression="x**2 + 54/x", lower=1, upper=6, delta=0.5)
 
     print("Bracket:", result.bracket)
     print("Sampled minimum:", result.solution)
     print("Objective value:", result.objective_value)
     print("Converged:", result.converged)
-    
+
     print("----------------------------------------------------------------------------------")
-    
-    
+
     from optimization_solver.analyzer import OptimizationAnalyzer
 
     analyzer = OptimizationAnalyzer()
 
-    result = analyzer.analyze(
-        "Minimize x**2 + 54/x over [2,5] with tolerance 0.01"
-    )
+    result = analyzer.analyze("Minimize x**2 + 54/x over [2,5] with tolerance 0.01")
 
     print("Expression:", result.expression)
     print("Goal:", result.goal)
@@ -78,7 +67,6 @@ def main() -> None:
     print("Selection Reason:", result.reason)
     print("Missing Parameters:", result.missing)
     print("Ready:", result.ready)
-
 
 
 if __name__ == "__main__":

@@ -8,8 +8,10 @@ from optimization_solver.methods.secant import Secant
 from optimization_solver.methods.univariate_search import UnivariateSearch
 from optimization_solver.methods.hooke_jeeves import HookeJeeves
 
+
 class RemainingMethodsTests(unittest.TestCase):
     """Regression tests for the eight remaining algorithms."""
+
     # /////////////////////////////////////////////////////////////////////////////////////////////////
     # //
     # //  Function Name   :   test_variableintervalbracketing
@@ -22,11 +24,14 @@ class RemainingMethodsTests(unittest.TestCase):
     # /////////////////////////////////////////////////////////////////////////////////////////////////
     def test_variableintervalbracketing(self):
         """Verify convergence and known solution."""
-        r=VariableIntervalBracketing().solve(expression='2-4*x+exp(x)',lower=0,upper=5,delta=0.5)
-        self.assertTrue(r.converged,r.message)
+        r = VariableIntervalBracketing().solve(
+            expression="2-4*x+exp(x)", lower=0, upper=5, delta=0.5
+        )
+        self.assertTrue(r.converged, r.message)
         self.assertTrue(r.iterations)
-        self.assertLessEqual(r.bracket[0],1.386294)
-        self.assertGreaterEqual(r.bracket[1],1.386294)
+        self.assertLessEqual(r.bracket[0], 1.386294)
+        self.assertGreaterEqual(r.bracket[1], 1.386294)
+
     # /////////////////////////////////////////////////////////////////////////////////////////////////
     # //
     # //  Function Name   :   test_goldensectionsearch
@@ -39,10 +44,11 @@ class RemainingMethodsTests(unittest.TestCase):
     # /////////////////////////////////////////////////////////////////////////////////////////////////
     def test_goldensectionsearch(self):
         """Verify convergence and known solution."""
-        r=GoldenSectionSearch().solve(expression='2-4*x+exp(x)',lower=0.5,upper=2.61)
-        self.assertTrue(r.converged,r.message)
+        r = GoldenSectionSearch().solve(expression="2-4*x+exp(x)", lower=0.5, upper=2.61)
+        self.assertTrue(r.converged, r.message)
         self.assertTrue(r.iterations)
-        self.assertAlmostEqual(r.solution[0],1.386294,delta=0.02)
+        self.assertAlmostEqual(r.solution[0], 1.386294, delta=0.02)
+
     # /////////////////////////////////////////////////////////////////////////////////////////////////
     # //
     # //  Function Name   :   test_intervalhalving
@@ -55,10 +61,11 @@ class RemainingMethodsTests(unittest.TestCase):
     # /////////////////////////////////////////////////////////////////////////////////////////////////
     def test_intervalhalving(self):
         """Verify convergence and known solution."""
-        r=IntervalHalving().solve(expression='2-4*x+exp(x)',lower=0.5,upper=2.61)
-        self.assertTrue(r.converged,r.message)
+        r = IntervalHalving().solve(expression="2-4*x+exp(x)", lower=0.5, upper=2.61)
+        self.assertTrue(r.converged, r.message)
         self.assertTrue(r.iterations)
-        self.assertAlmostEqual(r.solution[0],1.386294,delta=0.02)
+        self.assertAlmostEqual(r.solution[0], 1.386294, delta=0.02)
+
     # /////////////////////////////////////////////////////////////////////////////////////////////////
     # //
     # //  Function Name   :   test_newtonraphson
@@ -71,10 +78,11 @@ class RemainingMethodsTests(unittest.TestCase):
     # /////////////////////////////////////////////////////////////////////////////////////////////////
     def test_newtonraphson(self):
         """Verify convergence and known solution."""
-        r=NewtonRaphson().solve(expression='x**2+54/x',initial=1)
-        self.assertTrue(r.converged,r.message)
+        r = NewtonRaphson().solve(expression="x**2+54/x", initial=1)
+        self.assertTrue(r.converged, r.message)
         self.assertTrue(r.iterations)
-        self.assertAlmostEqual(r.solution[0],3,delta=0.02)
+        self.assertAlmostEqual(r.solution[0], 3, delta=0.02)
+
     # /////////////////////////////////////////////////////////////////////////////////////////////////
     # //
     # //  Function Name   :   test_bisection
@@ -87,10 +95,11 @@ class RemainingMethodsTests(unittest.TestCase):
     # /////////////////////////////////////////////////////////////////////////////////////////////////
     def test_bisection(self):
         """Verify convergence and known solution."""
-        r=Bisection().solve(expression='x**2+54/x',lower=2,upper=5)
-        self.assertTrue(r.converged,r.message)
+        r = Bisection().solve(expression="x**2+54/x", lower=2, upper=5)
+        self.assertTrue(r.converged, r.message)
         self.assertTrue(r.iterations)
-        self.assertAlmostEqual(r.solution[0],3,delta=0.02)
+        self.assertAlmostEqual(r.solution[0], 3, delta=0.02)
+
     # /////////////////////////////////////////////////////////////////////////////////////////////////
     # //
     # //  Function Name   :   test_secant
@@ -103,10 +112,11 @@ class RemainingMethodsTests(unittest.TestCase):
     # /////////////////////////////////////////////////////////////////////////////////////////////////
     def test_secant(self):
         """Verify convergence and known solution."""
-        r=Secant().solve(expression='x**2+54/x',lower=2,upper=5)
-        self.assertTrue(r.converged,r.message)
+        r = Secant().solve(expression="x**2+54/x", lower=2, upper=5)
+        self.assertTrue(r.converged, r.message)
         self.assertTrue(r.iterations)
-        self.assertAlmostEqual(r.solution[0],3,delta=0.02)
+        self.assertAlmostEqual(r.solution[0], 3, delta=0.02)
+
     # /////////////////////////////////////////////////////////////////////////////////////////////////
     # //
     # //  Function Name   :   test_univariatesearch
@@ -119,11 +129,12 @@ class RemainingMethodsTests(unittest.TestCase):
     # /////////////////////////////////////////////////////////////////////////////////////////////////
     def test_univariatesearch(self):
         """Verify convergence and known solution."""
-        r=UnivariateSearch().solve(expression='(x-2)**2+(y+1)**2',initial=(0,0))
-        self.assertTrue(r.converged,r.message)
+        r = UnivariateSearch().solve(expression="(x-2)**2+(y+1)**2", initial=(0, 0))
+        self.assertTrue(r.converged, r.message)
         self.assertTrue(r.iterations)
-        self.assertAlmostEqual(r.solution[0],2,delta=0.02)
-        self.assertAlmostEqual(r.solution[1],-1,delta=0.02)
+        self.assertAlmostEqual(r.solution[0], 2, delta=0.02)
+        self.assertAlmostEqual(r.solution[1], -1, delta=0.02)
+
     # /////////////////////////////////////////////////////////////////////////////////////////////////
     # //
     # //  Function Name   :   test_hookejeeves
@@ -136,11 +147,12 @@ class RemainingMethodsTests(unittest.TestCase):
     # /////////////////////////////////////////////////////////////////////////////////////////////////
     def test_hookejeeves(self):
         """Verify convergence and known solution."""
-        r=HookeJeeves().solve(expression='(x-2)**2+(y+1)**2',initial=(0,0))
-        self.assertTrue(r.converged,r.message)
+        r = HookeJeeves().solve(expression="(x-2)**2+(y+1)**2", initial=(0, 0))
+        self.assertTrue(r.converged, r.message)
         self.assertTrue(r.iterations)
-        self.assertAlmostEqual(r.solution[0],2,delta=0.02)
-        self.assertAlmostEqual(r.solution[1],-1,delta=0.02)
+        self.assertAlmostEqual(r.solution[0], 2, delta=0.02)
+        self.assertAlmostEqual(r.solution[1], -1, delta=0.02)
+
     # /////////////////////////////////////////////////////////////////////////////////////////////////
     # //
     # //  Function Name   :   test_bad_bracket
@@ -153,7 +165,9 @@ class RemainingMethodsTests(unittest.TestCase):
     # /////////////////////////////////////////////////////////////////////////////////////////////////
     def test_bad_bracket(self):
         """Reject a derivative interval without a minimum crossing."""
-        with self.assertRaises(ValueError): Bisection().solve(expression='x**2',lower=1,upper=2)
+        with self.assertRaises(ValueError):
+            Bisection().solve(expression="x**2", lower=1, upper=2)
+
     # /////////////////////////////////////////////////////////////////////////////////////////////////
     # //
     # //  Function Name   :   test_newton_maximum
@@ -166,7 +180,8 @@ class RemainingMethodsTests(unittest.TestCase):
     # /////////////////////////////////////////////////////////////////////////////////////////////////
     def test_newton_maximum(self):
         """Do not certify a maximum as a minimum."""
-        self.assertFalse(NewtonRaphson().solve(expression='-x**2',initial=0).converged)
+        self.assertFalse(NewtonRaphson().solve(expression="-x**2", initial=0).converged)
+
     # /////////////////////////////////////////////////////////////////////////////////////////////////
     # //
     # //  Function Name   :   test_budget
@@ -179,4 +194,8 @@ class RemainingMethodsTests(unittest.TestCase):
     # /////////////////////////////////////////////////////////////////////////////////////////////////
     def test_budget(self):
         """Report an exhausted iteration budget."""
-        self.assertFalse(GoldenSectionSearch().solve(expression='x**2',lower=-1,upper=2,max_iterations=1).converged)
+        self.assertFalse(
+            GoldenSectionSearch()
+            .solve(expression="x**2", lower=-1, upper=2, max_iterations=1)
+            .converged
+        )

@@ -1,10 +1,12 @@
 """Restricted mathematical expression parser; never evaluates user code."""
+
 import ast
 import math
 import operator
 import re
 import sympy as sp
 from .exceptions import ExpressionError, EvaluationError
+
 
 class ExpressionParser:
     """Convert a restricted arithmetic grammar to SymPy expressions.
@@ -13,12 +15,24 @@ class ExpressionParser:
     Provides symbolic differentiation and finite real numerical evaluation.
     Used by numerical methods through a shared parser instance.
     """
-    FUNCTIONS = {'sin': sp.sin, 'cos': sp.cos, 'tan': sp.tan,
-                 'atan': sp.atan, 'exp': sp.exp, 'log': sp.log,
-                 'sqrt': sp.sqrt, 'abs': sp.Abs}
-    OPERATORS = {ast.Add: operator.add, ast.Sub: operator.sub,
-                 ast.Mult: operator.mul, ast.Div: operator.truediv,
-                 ast.Pow: operator.pow}
+
+    FUNCTIONS = {
+        "sin": sp.sin,
+        "cos": sp.cos,
+        "tan": sp.tan,
+        "atan": sp.atan,
+        "exp": sp.exp,
+        "log": sp.log,
+        "sqrt": sp.sqrt,
+        "abs": sp.Abs,
+    }
+    OPERATORS = {
+        ast.Add: operator.add,
+        ast.Sub: operator.sub,
+        ast.Mult: operator.mul,
+        ast.Div: operator.truediv,
+        ast.Pow: operator.pow,
+    }
 
     # /////////////////////////////////////////////////////////////////////////////////////////////////
     # //
@@ -33,15 +47,15 @@ class ExpressionParser:
     def parse(self, source: str) -> sp.Expr:
         """Parse source (str); return a SymPy expression or raise ExpressionError."""
         if not isinstance(source, str) or len(source) > 1000:
-            raise ExpressionError('Expected an expression of at most 1000 characters.')
-        source = source.strip().replace('^', '**').replace('²', '**2').replace('³', '**3')
+            raise ExpressionError("Expected an expression of at most 1000 characters.")
+        source = source.strip().replace("^", "**").replace("²", "**2").replace("³", "**3")
         try:
-            tree = ast.parse(source, mode='eval')
+            tree = ast.parse(source, mode="eval")
             if sum(1 for _ in ast.walk(tree)) > 150:
-                raise ExpressionError('Expression is too complex.')
+                raise ExpressionError("Expression is too complex.")
             return self._convert(tree.body)
         except (SyntaxError, RecursionError, TypeError, OverflowError) as exc:
-            raise ExpressionError('Invalid mathematical expression.') from exc
+            raise ExpressionError("Invalid mathematical expression.") from exc
 
     # /////////////////////////////////////////////////////////////////////////////////////////////////
     # //
@@ -57,12 +71,12 @@ class ExpressionParser:
         """Convert node (ast.AST) recursively; return a symbolic expression."""
         if isinstance(node, ast.Constant) and type(node.value) in (int, float):
             if abs(node.value) > 1e100 or not math.isfinite(node.value):
-                raise ExpressionError('Numeric literal out of range.')
+                raise ExpressionError("Numeric literal out of range.")
             return sp.sympify(node.value)
         if isinstance(node, ast.Name):
-            if node.id in ('pi', 'e'):
-                return {'pi': sp.pi, 'e': sp.E}[node.id]
-            if re.fullmatch(r'[A-Za-z][A-Za-z0-9_]{0,31}', node.id):
+            if node.id in ("pi", "e"):
+                return {"pi": sp.pi, "e": sp.E}[node.id]
+            if re.fullmatch(r"[A-Za-z][A-Za-z0-9_]{0,31}", node.id):
                 return sp.Symbol(node.id, real=True)
         if isinstance(node, ast.UnaryOp) and isinstance(node.op, (ast.UAdd, ast.USub)):
             value = self._convert(node.operand)
@@ -76,7 +90,7 @@ class ExpressionParser:
         if isinstance(node, ast.Call) and isinstance(node.func, ast.Name):
             if node.func.id in self.FUNCTIONS and len(node.args) == 1 and not node.keywords:
                 return self.FUNCTIONS[node.func.id](self._convert(node.args[0]))
-        raise ExpressionError('Unsupported mathematical syntax.')
+        raise ExpressionError("Unsupported mathematical syntax.")
 
     # /////////////////////////////////////////////////////////////////////////////////////////////////
     # //
@@ -91,7 +105,7 @@ class ExpressionParser:
     def derivative(self, expression: sp.Expr, variable: sp.Symbol, order: int = 1) -> sp.Expr:
         """Differentiate expression by variable, order times; return sp.Expr."""
         if order not in (1, 2):
-            raise ExpressionError('Only first and second derivatives are supported.')
+            raise ExpressionError("Only first and second derivatives are supported.")
         matches = [s for s in expression.free_symbols if s.name == variable.name]
         if len(matches) > 1:
             raise ExpressionError("Ambiguous differentiation variable.")
@@ -112,11 +126,13 @@ class ExpressionParser:
     def evaluate(self, expression: sp.Expr, values: dict[str, float]) -> float:
         """Evaluate expression using values; return a finite float or raise EvaluationError."""
         if any(symbol.name not in values for symbol in expression.free_symbols):
-            raise EvaluationError('Missing variable assignment.')
+            raise EvaluationError("Missing variable assignment.")
         try:
-            result = float(expression.evalf(subs={s: values[s.name] for s in expression.free_symbols}))
+            result = float(
+                expression.evalf(subs={s: values[s.name] for s in expression.free_symbols})
+            )
         except (TypeError, ValueError, OverflowError, ZeroDivisionError) as exc:
-            raise EvaluationError('Expression is not finite and real at this point.') from exc
+            raise EvaluationError("Expression is not finite and real at this point.") from exc
         if not math.isfinite(result):
-            raise EvaluationError('Non-finite result.')
+            raise EvaluationError("Non-finite result.")
         return result

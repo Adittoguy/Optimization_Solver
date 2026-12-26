@@ -1,4 +1,5 @@
 """Regression tests for iteration reporting."""
+
 import unittest
 from tempfile import TemporaryDirectory
 from pathlib import Path
@@ -7,8 +8,10 @@ import pandas as pd
 from optimization_solver.models import OptimizationResult
 from optimization_solver.reporting import IterationReporter
 
+
 class ReportingTests(unittest.TestCase):
     """Verify export fidelity and edge cases."""
+
     # ///////////////////////////////////////////////////////////////////////////////////////////////
     # // Function Name : test_exports
     # // Description   : Check numeric fidelity, labels and workbook structure.
@@ -19,18 +22,26 @@ class ReportingTests(unittest.TestCase):
     # ///////////////////////////////////////////////////////////////////////////////////////////////
     def test_exports(self):
         """Check numeric fidelity, labels and workbook structure."""
-        r=OptimizationResult('fixed_interval_bracketing', (1.5,), .481689123456, True, 'Bracket found', [{'iteration':1,'x':1.5,'fx':.481689123456}], (1,2))
-        reporter=IterationReporter(r,3)
+        r = OptimizationResult(
+            "fixed_interval_bracketing",
+            (1.5,),
+            0.481689123456,
+            True,
+            "Bracket found",
+            [{"iteration": 1, "x": 1.5, "fx": 0.481689123456}],
+            (1, 2),
+        )
+        reporter = IterationReporter(r, 3)
         with TemporaryDirectory() as d:
-            csv=reporter.export_csv(Path(d)/'r.csv')
-            xlsx=reporter.export_excel(Path(d)/'r.xlsx')
-            self.assertAlmostEqual(pd.read_csv(csv)['f(x)'][0],r.objective_value,places=12)
-            wb=load_workbook(xlsx)
-            self.assertEqual(wb.sheetnames,['Summary','Iterations'])
-            self.assertAlmostEqual(wb['Iterations']['C2'].value,r.objective_value,places=12)
+            csv = reporter.export_csv(Path(d) / "r.csv")
+            xlsx = reporter.export_excel(Path(d) / "r.xlsx")
+            self.assertAlmostEqual(pd.read_csv(csv)["f(x)"][0], r.objective_value, places=12)
+            wb = load_workbook(xlsx)
+            self.assertEqual(wb.sheetnames, ["Summary", "Iterations"])
+            self.assertAlmostEqual(wb["Iterations"]["C2"].value, r.objective_value, places=12)
             wb.close()
-        self.assertIn('Sampled point',reporter.render())
-        self.assertEqual(r.iterations[0]['fx'],.481689123456)
+        self.assertIn("Sampled point", reporter.render())
+        self.assertEqual(r.iterations[0]["fx"], 0.481689123456)
 
     # ///////////////////////////////////////////////////////////////////////////////////////////////
 
@@ -50,9 +61,9 @@ class ReportingTests(unittest.TestCase):
 
     def test_empty(self):
         """Handle a failed solver with no iteration history."""
-        reporter=IterationReporter(OptimizationResult('bisection'))
+        reporter = IterationReporter(OptimizationResult("bisection"))
         self.assertTrue(reporter.table().empty)
-        self.assertIn('False',reporter.render())
+        self.assertIn("False", reporter.render())
 
     # ///////////////////////////////////////////////////////////////////////////////////////////////
 
@@ -73,4 +84,4 @@ class ReportingTests(unittest.TestCase):
     def test_precision(self):
         """Reject invalid display precision."""
         with self.assertRaises(ValueError):
-            IterationReporter(OptimizationResult('test'),-1)
+            IterationReporter(OptimizationResult("test"), -1)

@@ -1,4 +1,5 @@
 """Check chapter explanation coverage and formative feedback."""
+
 import unittest
 from unittest.mock import Mock
 from optimization_solver.learning.unit1 import UnitOneLab
@@ -28,8 +29,8 @@ class LearningExplanationTests(unittest.TestCase):
     def test_feedback(self):
         """Check feedback for correct and incorrect quiz responses."""
         st = Mock()
-        st.radio.return_value = 'True'
-        st.selectbox.return_value = '1.6 Truck profit'
+        st.radio.return_value = "True"
+        st.selectbox.return_value = "1.6 Truck profit"
         UnitOneLab().practice(st, Mock())
         self.assertEqual(st.caption.call_count, 9)
         self.assertEqual(st.success.call_count + st.error.call_count, 9)

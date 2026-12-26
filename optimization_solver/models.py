@@ -1,6 +1,8 @@
 """Shared result contract for numerical algorithms."""
+
 from dataclasses import dataclass, field
 from typing import Any
+
 
 @dataclass
 class OptimizationResult:
@@ -15,10 +17,13 @@ class OptimizationResult:
         iterations: Method-specific records used by reporting modules.
         bracket: Optional retained interval.
     """
+
     method: str
     solution: tuple[float, ...] | None = None
     objective_value: float | None = None
     converged: bool = False
-    message: str = ''
+    message: str = ""
     iterations: list[dict[str, Any]] = field(default_factory=list)
     bracket: tuple[float, float] | None = None
+
+    first_trials: list[dict[str, Any]] = field(default_factory=list)

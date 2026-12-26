@@ -1,4 +1,5 @@
 """Tests for the Unit 1 foundation and sidebar dispatch."""
+
 import unittest
 from unittest.mock import Mock, patch
 from optimization_solver.learning.navigation import UnitNavigation
@@ -17,9 +18,9 @@ class LearningTests(unittest.TestCase):
     def test_routing(self):
         """Route both units without clearing the saved question."""
         st = Mock()
-        st.session_state = {'question': 'saved', 'u1_point': 2.0}
+        st.session_state = {"question": "saved", "u1_point": 2.0}
         solver = Mock()
-        with patch('optimization_solver.learning.navigation.UnitOneLab') as lab:
+        with patch("optimization_solver.learning.navigation.UnitOneLab") as lab:
             st.sidebar.radio.return_value = UnitNavigation.UNITS[0]
             UnitNavigation().render(st, solver)
             lab.return_value.render.assert_called_once_with(st)
@@ -27,7 +28,7 @@ class LearningTests(unittest.TestCase):
             st.sidebar.radio.return_value = UnitNavigation.UNITS[1]
             UnitNavigation().render(st, solver)
             solver.assert_called_once_with(st)
-            self.assertEqual(st.session_state['question'], 'saved')
+            self.assertEqual(st.session_state["question"], "saved")
 
     # // Function Name : test_quadratic
     # // Description   : Verify plot samples and selected objective.
@@ -42,4 +43,4 @@ class LearningTests(unittest.TestCase):
             self.assertEqual(len(fig.data[0].x), 301)
             self.assertEqual(fig.data[1].x[0], center)
             self.assertEqual(fig.data[1].y[0], 0)
-            self.assertEqual(fig.data[2].y[0], (point-center)**2)
+            self.assertEqual(fig.data[2].y[0], (point - center) ** 2)

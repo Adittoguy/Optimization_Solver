@@ -1,9 +1,12 @@
 """Interactive offline optimization CLI."""
+
 import matplotlib
-matplotlib.use('Agg')
+
+matplotlib.use("Agg")
 from datetime import datetime
 from optimization_solver.engine import OptimizationEngine
 from optimization_solver.reporting import IterationReporter
+
 
 # //////////////////////////////////////////////////////////////
 # // Function Name : main
@@ -18,19 +21,27 @@ def main():
     engine = OptimizationEngine()
     while True:
         try:
-            question = input('Optimization question (blank to exit): ').strip()
+            question = input("Optimization question (blank to exit): ").strip()
         except (EOFError, KeyboardInterrupt):
             break
-        if not question: break
+        if not question:
+            break
         try:
             run = engine.solve(question)
-            print('Goal:',run.analysis.goal,'| Method:',run.analysis.method)
+            print("Goal:", run.analysis.goal, "| Method:", run.analysis.method)
             print(IterationReporter(run.result).render())
-            for warning in run.analysis.warnings: print('Warning:',warning)
-            paths,warnings = engine.export(run,'output/run_'+datetime.now().strftime('%Y%m%d_%H%M%S_%f'))
-            for path in paths: print(path)
-            for warning in warnings: print('Plot warning:',warning)
+            for warning in run.analysis.warnings:
+                print("Warning:", warning)
+            paths, warnings = engine.export(
+                run, "output/run_" + datetime.now().strftime("%Y%m%d_%H%M%S_%f")
+            )
+            for path in paths:
+                print(path)
+            for warning in warnings:
+                print("Plot warning:", warning)
         except (ValueError, ArithmeticError, OSError) as exc:
-            print('Error:',exc)
+            print("Error:", exc)
 
-if __name__ == '__main__': main()
+
+if __name__ == "__main__":
+    main()

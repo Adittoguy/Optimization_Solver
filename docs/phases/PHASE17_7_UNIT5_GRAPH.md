@@ -1,0 +1,3 @@
+# Unit 5 graphical workspace alignment
+
+Unit 5 now calls the same GraphWorkspace.render implementation as Unit 4 for two-variable linear programs. The original coefficients, relations, RHS and nonnegativity constraints are preserved. Graphical and Simplex objective values are compared; discrepancies are reported. Infeasible and unbounded models can also be inspected. Existing iteration and three-variable plots remain unchanged. No numerical engines or Unit 4 files changed. This is an offline Plotly workspace inspired by GeoGebra, not the GeoGebra application. Mocked rendering tests cover all seven two-variable presets and exceptional statuses; live browser verification remains necessary.

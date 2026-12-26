@@ -1,11 +1,14 @@
 """Core parser regression tests."""
+
 import unittest
 import sympy as sp
 from optimization_solver import ExpressionParser
 from optimization_solver.exceptions import ExpressionError, EvaluationError
 
+
 class ParserTests(unittest.TestCase):
     """Verify parsing, derivatives, numerical evaluation and rejected syntax."""
+
     # /////////////////////////////////////////////////////////////////////////////////////////////////
     # //
     # //  Function Name   :   test_derivatives
@@ -19,10 +22,10 @@ class ParserTests(unittest.TestCase):
     def test_derivatives(self) -> None:
         """Verify derivatives; return None."""
         parser = ExpressionParser()
-        f = parser.parse('x^2 + 54/x')
+        f = parser.parse("x^2 + 54/x")
         x = next(iter(f.free_symbols))
-        self.assertAlmostEqual(parser.evaluate(parser.derivative(f, x), {'x': 3}), 0)
-        self.assertAlmostEqual(parser.evaluate(f, {'x': 3}), 27)
+        self.assertAlmostEqual(parser.evaluate(parser.derivative(f, x), {"x": 3}), 0)
+        self.assertAlmostEqual(parser.evaluate(f, {"x": 3}), 27)
 
     # /////////////////////////////////////////////////////////////////////////////////////////////////
     # //
@@ -53,5 +56,4 @@ class ParserTests(unittest.TestCase):
         """Verify domain; return None."""
         parser = ExpressionParser()
         with self.assertRaises(EvaluationError):
-            parser.evaluate(parser.parse('1/x'), {'x': 0})
-
+            parser.evaluate(parser.parse("1/x"), {"x": 0})

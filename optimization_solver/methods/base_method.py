@@ -1,9 +1,12 @@
 """Abstract contract shared by optimization algorithms."""
+
 from abc import ABC, abstractmethod
 from ..models import OptimizationResult
 
+
 class BaseOptimizationMethod(ABC):
     """Define the common solver interface for concrete numerical algorithms."""
+
     # /////////////////////////////////////////////////////////////////////////////////////////////////
     # //
     # //  Function Name   :   solve

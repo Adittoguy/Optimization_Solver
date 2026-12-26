@@ -1,4 +1,5 @@
 """Regression tests for fixed interval bracketing."""
+
 import unittest
 from optimization_solver.methods.fixed_bracketing import FixedIntervalBracketing
 
@@ -16,7 +17,9 @@ class TestFixedBracketing(unittest.TestCase):
     # /////////////////////////////////////////////////////////////////////////////////////////////////
     def test_textbook(self):
         """Verify the textbook bracket."""
-        result = FixedIntervalBracketing().solve(expression='2-4*x+exp(x)', lower=0, upper=2.7, delta=0.5)
+        result = FixedIntervalBracketing().solve(
+            expression="2-4*x+exp(x)", lower=0, upper=2.7, delta=0.5
+        )
         self.assertTrue(result.converged)
         self.assertEqual(result.bracket, (1.0, 2.0))
         self.assertEqual(len(result.iterations), 5)
@@ -31,7 +34,7 @@ class TestFixedBracketing(unittest.TestCase):
     # /////////////////////////////////////////////////////////////////////////////////////////////////
     def test_monotonic(self):
         """Verify no interior bracket for a monotonic function."""
-        result = FixedIntervalBracketing().solve(expression='x', lower=0, upper=3, delta=0.5)
+        result = FixedIntervalBracketing().solve(expression="x", lower=0, upper=3, delta=0.5)
         self.assertFalse(result.converged)
         self.assertIsNone(result.bracket)
 
@@ -46,7 +49,7 @@ class TestFixedBracketing(unittest.TestCase):
     def test_invalid_delta(self):
         """Reject a nonpositive step."""
         with self.assertRaises(ValueError):
-            FixedIntervalBracketing().solve(expression='x**2', lower=0, upper=3, delta=0)
+            FixedIntervalBracketing().solve(expression="x**2", lower=0, upper=3, delta=0)
 
     # /////////////////////////////////////////////////////////////////////////////////////////////////
     # // Function Name   : test_limit
@@ -58,6 +61,8 @@ class TestFixedBracketing(unittest.TestCase):
     # /////////////////////////////////////////////////////////////////////////////////////////////////
     def test_limit(self):
         """Verify the evaluation limit."""
-        result = FixedIntervalBracketing().solve(expression='(x-5)**2', lower=0, upper=10, delta=1, max_iterations=3)
+        result = FixedIntervalBracketing().solve(
+            expression="(x-5)**2", lower=0, upper=10, delta=1, max_iterations=3
+        )
         self.assertFalse(result.converged)
         self.assertEqual(len(result.iterations), 3)
