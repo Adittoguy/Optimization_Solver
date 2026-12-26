@@ -25,7 +25,9 @@ class TextbookCleanupTests(unittest.TestCase):
         st.radio.assert_not_called()
         self.assertEqual(st.slider.call_args.args[2], 100.0)
         self.assertEqual(st.plotly_chart.call_count, 2)
-        self.assertEqual(st.plotly_chart.call_args.args[0].data[0].type, "mesh3d")
+        first, second = st.plotly_chart.call_args_list
+        self.assertEqual(first.args[0].data[0].type, "mesh3d")
+        self.assertEqual(second.kwargs["key"], "u1_chart_aquarium")
 
     # // Function Name : test_pareto
     # // Description   : Verify plotted readings and selectable trade-off.
@@ -89,5 +91,8 @@ class TextbookCleanupTests(unittest.TestCase):
         """The start and last markers use the supplied problem, not generic data."""
         st = MagicMock()
         GradientLabs().plots(st, GradientProblem("3*x1**2+x2**2", 2), [(4, 4), (0, 0)], "test")
-        trace = st.plotly_chart.call_args.args[0].data[-1]
+        surface, contour = st.plotly_chart.call_args_list
+        self.assertEqual(surface.kwargs["key"], "test_surface")
+        self.assertEqual(contour.kwargs["key"], "test_contour")
+        trace = surface.args[0].data[-1]
         np.testing.assert_allclose(trace.z, [64, 0])

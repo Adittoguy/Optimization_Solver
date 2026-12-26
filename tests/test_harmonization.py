@@ -29,10 +29,17 @@ class HarmonizationTests(unittest.TestCase):
                 st.slider.return_value = 1
                 UnitTwoLab().render(st, "Learn the Methods", EXAMPLES)
                 st.warning.assert_not_called()
-                st.plotly_chart.assert_called_once()
-                st.plotly_chart.call_args.args[0].to_json()
                 run = OptimizationEngine().solve(EXAMPLES[method])
-                InteractiveVisualizer(run).figure(len(run.result.iterations)).to_json()
+                calls = st.plotly_chart.call_args_list
+                expected = ["u2_demo_chart"]
+                if run.analysis.method in ("newton_raphson", "bisection", "secant"):
+                    expected.append("u2_demo_derivative")
+                self.assertEqual([call.kwargs["key"] for call in calls], expected)
+                for call in calls:
+                    call.args[0].to_json()
+                visual = InteractiveVisualizer(run)
+                visual.primary_figure(len(run.result.iterations)).to_json()
+                visual.figure(len(run.result.iterations)).to_json()
 
     # // Function Name : test_exercises
     # // Description   : Execute every solver-ready exercise.

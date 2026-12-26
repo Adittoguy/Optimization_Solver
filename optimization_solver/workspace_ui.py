@@ -1,6 +1,5 @@
 """Shared Streamlit presentation for the five course workspaces."""
 
-from .question_assistant import QuestionAssistant
 from .number_formatter import format_value
 
 
@@ -83,13 +82,25 @@ class WorkspaceUI:
     # // Function Name : recommendations
     # // Description   : Present at most three eligible options, ordered by preference.
     # // Author        : Aditya Bhaskar Sanap
-    # // Input         : st, rows, preferred
+    # // Input         : st, rows, requested
     # // Output        : See return value and docstring.
     # // Date          : 26/12/2026
     @staticmethod
-    def recommendations(st, rows, preferred=()):
+    def recommendations(st, rows, requested=()):
         by_method = {row["Method"]: row for row in rows}
-        ranked = QuestionAssistant.rank(by_method, preferred)
+        status_order = {"Recommended": 0, "Applicable": 1, "Preliminary": 2, "Conditional": 3}
+        eligible = {
+            method: row
+            for method, row in by_method.items()
+            if row.get("Status", row.get("Applicability", "Applicable")) in status_order
+        }
+        # The caller supplies local mathematical evidence and priority order.
+        # Only an explicit user request may override it.
+        ranked = tuple(
+            dict.fromkeys(
+                tuple(method for method in requested if method in eligible) + tuple(eligible)
+            )
+        )[:3]
         st.subheader("Recommended methods")
         if not ranked:
             st.info("No method meets the current requirements. Check the problem inputs.")
@@ -108,4 +119,7 @@ class WorkspaceUI:
                 }
                 table.append(row)
             st.table(table)
+            st.caption(
+                "Ranked using mathematical applicability and method requirements; not AI opinion or measured runtime."
+            )
         return ranked

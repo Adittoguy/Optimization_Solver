@@ -80,7 +80,7 @@ class GradientLabs:
     # // Output        : Computed result
     # // Author        : Aditya Bhaskar Sanap
     # // Date          : 05/12/2026
-    def plots(self, st, problem, points, key):
+    def plots(self, st, problem, points, key, *, contour_first=False):
         """Draw contour and surface for two-variable objectives and supplied path."""
         if len(problem.variables) != 2:
             st.caption(
@@ -133,12 +133,19 @@ class GradientLabs:
                 zaxis_title="f(x)",
             )
         )
-        st.plotly_chart(contour, width="stretch", key=key + "_contour")
-        st.caption(
-            "Contour lines connect equal objective values; markers show successive points or the proposed direction."
+        plots = (
+            (surface, key + "_surface", "Function surface and recorded search path."),
+            (
+                contour,
+                key + "_contour",
+                "Contour lines connect equal objective values; markers show the search path.",
+            ),
         )
-        st.plotly_chart(surface, width="stretch", key=key + "_surface")
-        st.caption("The surface shows the objective height and the path across it.")
+        if contour_first:
+            plots = tuple(reversed(plots))
+        for figure, chart_key, explanation in plots:
+            st.caption(explanation)
+            st.plotly_chart(figure, width="stretch", key=chart_key)
 
     # // Function Name : render
     # // Description   : Render example selection, editable inputs and mathematical results.
@@ -208,14 +215,15 @@ class GradientLabs:
                         mode="markers",
                         name="Selected step",
                     )
-                    st.plotly_chart(fig, width="stretch", key=key + "_line")
-                    st.caption(
-                        "The stationary minimum of the restricted objective determines the step size."
-                    )
                     end = list(line["updated"])
                 else:
                     end = list(problem.vector(x) + problem.vector(d))
                 self.plots(st, problem, [x, end], key)
+                if section == "3.2":
+                    st.caption(
+                        "Additional line-search view: the restricted objective determines the step size."
+                    )
+                    st.plotly_chart(fig, width="stretch", key=key + "_line")
             else:
                 result = problem.steepest(x, epsilon, int(limit))
                 rows = result["rows"]
@@ -257,6 +265,8 @@ class GradientLabs:
                     st.write("Step 5: Determine the step size analytically.")
                     self.line_details(st, problem, row)
                     st.write("Step 6: Update the solution point and increment k.")
+                self.plots(st, problem, [x] + [list(r["updated"]) for r in rows], key)
+                if rows:
                     fig = go.Figure(
                         go.Scatter(
                             x=list(range(len(rows) + 1)),
@@ -269,6 +279,5 @@ class GradientLabs:
                     st.caption(
                         "Objective value after each update; a decreasing curve indicates progress."
                     )
-                self.plots(st, problem, [x] + [list(r["updated"]) for r in rows], key)
         except Exception as exc:
             st.error(f"Calculation unavailable: {exc}")

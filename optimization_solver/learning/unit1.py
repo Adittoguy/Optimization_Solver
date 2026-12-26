@@ -220,6 +220,37 @@ class UnitOneLab:
             st.warning(
                 "Infeasible as printed: maximum volume is 125π ≈ 392.7 cm³, below 500 cm³. Closed cylinder assumed for surface area."
             )
+            theta = np.linspace(0, 2 * np.pi, 80)
+            theta_grid, height_grid = np.meshgrid(theta, [0.0, h])
+            container = go.Figure(
+                go.Surface(
+                    x=r * np.cos(theta_grid),
+                    y=r * np.sin(theta_grid),
+                    z=height_grid,
+                    showscale=False,
+                    name="Container wall",
+                )
+            )
+            for level in (0.0, h):
+                container.add_scatter3d(
+                    x=r * np.cos(theta),
+                    y=r * np.sin(theta),
+                    z=np.full_like(theta, level),
+                    mode="lines",
+                    name="Circular rim",
+                    showlegend=False,
+                )
+            container.update_layout(
+                scene=dict(
+                    aspectmode="data",
+                    xaxis_title="x (cm)",
+                    yaxis_title="y (cm)",
+                    zaxis_title="Height (cm)",
+                )
+            )
+            st.caption(f"Container geometry (Fig. 1.19): diameter {2*r:g} cm, height {h:g} cm.")
+            st.plotly_chart(container, width="stretch", key="u1_container_geometry")
+            st.caption("Additional views: volume and surface area over the allowed dimensions.")
             rr, hh = np.meshgrid(np.linspace(0, 2.5, 40), np.linspace(0, 20, 40))
             fig = go.Figure(go.Surface(x=rr, y=hh, z=np.pi * rr**2 * hh))
             fig.update_layout(

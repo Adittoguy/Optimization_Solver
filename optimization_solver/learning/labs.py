@@ -152,22 +152,6 @@ class VisualLabs:
         fraction = st.slider("Cut as fraction of maximum", 0.0, 1.0, 0.4, key="u1_bcut")
         x = fraction * min(w, b) / 2
         v, opt = LearningModels.box(w, b, x)
-        z = np.linspace(0, min(w, b) / 2, 301)
-        fig = go.Figure(go.Scatter(x=z, y=z * (w - 2 * z) * (b - 2 * z), name="Volume"))
-        fig.add_scatter(
-            x=[x], y=[v], mode="markers", name="Selected", marker=dict(color="#d97706", size=12)
-        )
-        fig.add_scatter(
-            x=[opt],
-            y=[LearningModels.box(w, b, opt)[0]],
-            mode="markers",
-            name="Global maximum",
-            marker=dict(color="#059669", size=13, symbol="diamond"),
-        )
-        st.caption(
-            "The curve rises as height increases, then falls as the base shrinks. The green diamond marks the largest volume; the selected point shows your current design."
-        )
-        self.plot(st, fig, "box", "Cut", "Volume")
         st.metric("Volume", f"{v:.4g}")
         st.write(f"Optimal cut: {opt:.4g}. Larger cuts eventually reduce the base area.")
         st.write(
@@ -220,6 +204,23 @@ class VisualLabs:
         else:
             st.info("Endpoint: degenerate box, not a physical design.")
 
+        z = np.linspace(0, min(w, b) / 2, 301)
+        fig = go.Figure(go.Scatter(x=z, y=z * (w - 2 * z) * (b - 2 * z), name="Volume"))
+        fig.add_scatter(
+            x=[x], y=[v], mode="markers", name="Selected", marker=dict(color="#d97706", size=12)
+        )
+        fig.add_scatter(
+            x=[opt],
+            y=[LearningModels.box(w, b, opt)[0]],
+            mode="markers",
+            name="Global maximum",
+            marker=dict(color="#059669", size=13, symbol="diamond"),
+        )
+        st.caption(
+            "The curve rises as height increases, then falls as the base shrinks. The green diamond marks the largest volume; the selected point shows your current design."
+        )
+        self.plot(st, fig, "box", "Cut", "Volume")
+
     # // Function Name : aquarium
     # // Description   : Evaluate aquarium dimensions and volume feasibility.
     # // Input         : self,st
@@ -244,15 +245,6 @@ class VisualLabs:
         st.write(
             f"Volume: {w*b*h:.4g} cm³ — " + ("feasible" if w * b * h >= 300 else "infeasible")
         )
-        z = np.linspace(0, cap, 301)
-        fig = go.Figure(go.Scatter(x=z, y=w * b + 2 * z * (w + b), name="Area"))
-        fig.add_vline(x=300 / (w * b), line_dash="dash")
-        fig.add_scatter(x=[h], y=[w * b + 2 * h * (w + b)], mode="markers", name="Selected")
-        self.plot(st, fig, "aquarium", "Height", "Glass area")
-        st.caption("Dashed line marks minimum feasible height at the chosen width and breadth.")
-        st.write(
-            f"At these base dimensions, minimum feasible height is {300/(w*b):.4g} cm. Any additional height increases glass area."
-        )
         tank = go.Figure(
             go.Mesh3d(
                 x=[0, w, w, 0, 0, w, w, 0],
@@ -275,6 +267,16 @@ class VisualLabs:
             height=380,
         )
         st.plotly_chart(tank, width="stretch", key="u1_chart_aquarium3d")
+
+        z = np.linspace(0, cap, 301)
+        fig = go.Figure(go.Scatter(x=z, y=w * b + 2 * z * (w + b), name="Area"))
+        fig.add_vline(x=300 / (w * b), line_dash="dash")
+        fig.add_scatter(x=[h], y=[w * b + 2 * h * (w + b)], mode="markers", name="Selected")
+        self.plot(st, fig, "aquarium", "Height", "Glass area")
+        st.caption("Dashed line marks minimum feasible height at the chosen width and breadth.")
+        st.write(
+            f"At these base dimensions, minimum feasible height is {300/(w*b):.4g} cm. Any additional height increases glass area."
+        )
 
     # // Function Name : region
     # // Description   : Explore exact linear feasible polygons for production examples.
@@ -512,6 +514,25 @@ class VisualLabs:
         st.caption(
             "Curvature is classified using the second derivative over the interval. A single chord sample does not establish global convexity or concavity."
         )
+        st.write(
+            "Intersecting linear half-planes produces a convex feasible region. The shaded polygon illustrates the permitted decisions, but an objective is needed to identify an optimum."
+        )
+        z = np.linspace(50, min((3000 - 5 * 50) / 12, (4000 - 14 * 50) / 10), 301)
+        upper = np.minimum((3000 - 12 * z) / 5, (4000 - 10 * z) / 14)
+        mask = upper >= 50 - 1e-9
+        fig = go.Figure(go.Scatter(x=z[mask], y=np.full(mask.sum(), 50), name="Lower bound"))
+        fig.add_scatter(x=z[mask], y=upper[mask], fill="tonexty", name="Feasible set")
+        self.plot(st, fig, "linearconvex", "x₁", "x₂")
+
+        st.latex(r"\min x_1+x_2,\quad x_1x_2\geq1,\quad x_1,x_2\geq0")
+        z = np.linspace(0.2, 5, 301)
+        fig = go.Figure(go.Scatter(x=z, y=1 / z, name="Boundary"))
+        fig.add_scatter(x=z, y=np.full_like(z, 5), fill="tonexty", name="Feasible within plot")
+        fig.add_scatter(x=[1], y=[1], mode="markers", name="Optimum")
+        self.plot(st, fig, "hyperbola", "x₁", "x₂")
+        st.write(
+            "Minimum is 2 at (1,1). The feasible set is convex, although the product itself is not a convex function. Linear constraints alone do not establish convexity of an unspecified objective."
+        )
         st.markdown("**Convex set experiment**")
         st.write(
             "A set is convex if every segment joining two of its points stays inside the set. Rotate the second point to see why a hole in the ring creates a counterexample."
@@ -563,24 +584,6 @@ class VisualLabs:
         st.caption(
             "A disk is convex; a ring is not. One successful segment does not prove convexity."
         )
-        st.latex(r"\min x_1+x_2,\quad x_1x_2\geq1,\quad x_1,x_2\geq0")
-        z = np.linspace(0.2, 5, 301)
-        fig = go.Figure(go.Scatter(x=z, y=1 / z, name="Boundary"))
-        fig.add_scatter(x=z, y=np.full_like(z, 5), fill="tonexty", name="Feasible within plot")
-        fig.add_scatter(x=[1], y=[1], mode="markers", name="Optimum")
-        self.plot(st, fig, "hyperbola", "x₁", "x₂")
-        st.write(
-            "Minimum is 2 at (1,1). The feasible set is convex, although the product itself is not a convex function. Linear constraints alone do not establish convexity of an unspecified objective."
-        )
-        st.write(
-            "Intersecting linear half-planes produces a convex feasible region. The shaded polygon illustrates the permitted decisions, but an objective is needed to identify an optimum."
-        )
-        z = np.linspace(50, min((3000 - 5 * 50) / 12, (4000 - 14 * 50) / 10), 301)
-        upper = np.minimum((3000 - 12 * z) / 5, (4000 - 10 * z) / 14)
-        mask = upper >= 50 - 1e-9
-        fig = go.Figure(go.Scatter(x=z[mask], y=np.full(mask.sum(), 50), name="Lower bound"))
-        fig.add_scatter(x=z[mask], y=upper[mask], fill="tonexty", name="Feasible set")
-        self.plot(st, fig, "linearconvex", "x₁", "x₂")
 
     # // Function Name : pareto
     # // Description   : Explore approximate readings of textbook Fig. 1.14.
@@ -709,6 +712,51 @@ class VisualLabs:
             ]
             a = st.select_slider("Allowed truss area", options=areas, key="u1_area")
             st.latex(r"W=\sum_i\rho A_i l_i")
+            # Fig. 1.15: two equal bays, six joints, ten members; no assumed member length.
+            joints = [(0, 0), (0, 1), (1, 0), (1, 1), (2, 0), (2, 1)]
+            members = [
+                (0, 2),
+                (2, 4),
+                (1, 3),
+                (3, 5),
+                (2, 3),
+                (4, 5),
+                (0, 3),
+                (1, 2),
+                (2, 5),
+                (3, 4),
+            ]
+            xx, yy = [], []
+            for first, second in members:
+                xx.extend([joints[first][0], joints[second][0], None])
+                yy.extend([joints[first][1], joints[second][1], None])
+            truss = go.Figure(go.Scatter(x=xx, y=yy, mode="lines", name="Ten members"))
+            truss.add_scatter(
+                x=[j[0] for j in joints],
+                y=[j[1] for j in joints],
+                mode="markers",
+                name="Joints",
+            )
+            truss.add_scatter(
+                x=[0, 0],
+                y=[0, 1],
+                mode="markers",
+                marker=dict(symbol="square-open", size=15),
+                name="Supports",
+            )
+            for x in (1, 2):
+                truss.add_annotation(
+                    x=x, y=1, ax=0, ay=25, text="P₂", showarrow=True, arrowhead=2
+                )
+                truss.add_annotation(
+                    x=x, y=0, ax=0, ay=-25, text="P₁", showarrow=True, arrowhead=2
+                )
+            truss.update_yaxes(scaleanchor="x", range=[-0.35, 1.35])
+            st.caption(
+                "Ten-bar truss geometry, normalized by the bay length a; no structural analysis is assumed."
+            )
+            self.plot(st, truss, "truss_geometry", "x / a", "y / a")
+            st.caption("Additional view: permitted cross-sectional areas from the catalogue.")
             fig = go.Figure(
                 go.Scatter(
                     x=areas,
@@ -740,6 +788,24 @@ class VisualLabs:
         st.metric("Cost", f"{cost:.4g}")
         st.write(
             f"g₁={g1:.4g}, g₂={g2:.4g}: " + ("feasible" if max(g1, g2) <= 0 else "infeasible")
+        )
+        section = go.Figure(
+            go.Scatter(
+                x=[0, b, b, 0, 0],
+                y=[0, 0, h, h, 0],
+                mode="lines",
+                fill="toself",
+                name="Concrete section",
+            )
+        )
+        section.add_annotation(x=b / 2, y=h / 2, text=f"Aₛ = {a:g} in²", showarrow=False)
+        section.update_yaxes(scaleanchor="x")
+        st.caption(
+            "Beam cross-section with the chosen width and modeled effective depth (Fig. 1.16). Reinforcement layout is not inferred."
+        )
+        self.plot(st, section, "beam_section", "Width (in)", "Effective depth (in)")
+        st.caption(
+            "Additional view: feasible cost for combinations of catalogue width and reinforcement area."
         )
         z = np.linspace(0.2, 15, 301)
         fig = go.Figure()

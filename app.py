@@ -13,7 +13,7 @@ import sympy as sp
 from optimization_solver.number_formatter import format_value, iteration_count
 from optimization_solver.ui_components import display_frame, record_table, compact_figure
 import pandas as pd
-from optimization_solver.question_assistant import AssistantPanel, QuestionAssistant
+from optimization_solver.question_assistant import AssistantPanel
 from optimization_solver.workspace_ui import WorkspaceUI
 from optimization_solver.worked_steps import WorkedSteps
 
@@ -238,9 +238,10 @@ def render_solver(st):
     )
     if mode == "Natural language":
         question = st.text_area("Optimization question", key="question", height=130)
-        question, preferred = AssistantPanel.render(st, question, 2, "u2_ai")
+        original_question = AssistantPanel.source(st, question, 2)
+        question, _ai_suggestions = AssistantPanel.render(st, question, 2, "u2_ai")
     else:
-        preferred = ()
+        original_question = None
         goal = st.radio("Goal", ["Minimize", "Maximize"], horizontal=True, key="u2_goal")
         expr = st.text_input("Objective expression", "x**2 + 54/x")
         method = st.selectbox("Method", METHOD_OPTIONS)
@@ -298,6 +299,7 @@ def render_solver(st):
         except Exception as exc:
             st.error(f"Function analysis unavailable: {exc}")
     selected_method = None
+    comparison_figure = None
     selection_blocked = False
     if (
         "function_profile" in st.session_state
@@ -309,32 +311,20 @@ def render_solver(st):
         AnalysisDashboard().render(
             st, profile, saved_bounds[0] if saved_bounds else None, precision
         )
-        from optimization_solver.recommendation import RecommendationEngine
+        from optimization_solver.recommendation import MethodIntent, RecommendationEngine
 
         try:
             recommender = RecommendationEngine()
-            rows = recommender.recommend(question)
+            eligible_rows = recommender.ranked(question, original_question=original_question)
             requested = OptimizationAnalyzer().analyze(question)
-            eligible_rows = [
-                row
-                for row in rows
-                if (
-                    row.status in ("Recommended", "Applicable", "Preliminary")
-                    or (row.status == "Conditional" and not row.missing)
+            explicit = (
+                MethodIntent.requested(original_question, 2)
+                if original_question is not None and original_question != question
+                else (
+                    requested.method if requested.reason == "Explicit method request." else None
                 )
-                and (not row.preliminary or row.method == requested.method)
-                and OptimizationAnalyzer().analyze(question, method_override=row.method).ready
-            ]
-            order = {"Recommended": 0, "Applicable": 1, "Preliminary": 2, "Conditional": 3}
-            eligible_rows.sort(key=lambda row: order[row.status])
-            requested_order = (
-                (requested.method,) if requested.reason == "Explicit method request." else ()
             )
-            confirmed = [row.method for row in eligible_rows if row.status != "Conditional"]
-            safe_preference = tuple(m for m in preferred if m in confirmed)
-            ranked = QuestionAssistant.rank(
-                [row.method for row in eligible_rows], requested_order + safe_preference
-            )
+            ranked = tuple(row.method for row in eligible_rows)
             by_id = {row.method: row for row in eligible_rows}
             WorkspaceUI.recommendations(
                 st,
@@ -348,7 +338,7 @@ def render_solver(st):
                 ],
             )
             eligible = {m: by_id[m].name for m in ranked}
-            if requested_order and requested.method not in eligible:
+            if explicit and explicit not in eligible:
                 st.warning(
                     "Requested method is not eligible. Select an alternative or revise the inputs."
                 )
@@ -414,7 +404,7 @@ def render_solver(st):
                         st.caption(
                             "Compares the best objective sample recorded in each outer iteration."
                         )
-                        st.plotly_chart(compact_figure(fig, precision), width="stretch")
+                        comparison_figure = compact_figure(fig, precision)
             else:
                 selection_blocked = True
                 st.info(
@@ -453,6 +443,9 @@ def render_solver(st):
         or st.session_state.completed[0] != question
         or st.session_state.completed[2][0].analysis.method != selected_method
     ):
+        if comparison_figure is not None:
+            with st.expander("Additional method comparison graph"):
+                st.plotly_chart(comparison_figure, width="stretch")
         return
     solved_question, digits, (run, files, warnings) = st.session_state.completed
     a, r = run.analysis, run.result
@@ -494,7 +487,7 @@ def render_solver(st):
 
                 visual = InteractiveVisualizer(run)
                 step = (
-                    st.slider("Iteration", 1, len(r.iterations), 1)
+                    st.slider("Iteration", 1, len(r.iterations), len(r.iterations))
                     if len(r.iterations) > 1
                     else 1
                 )
@@ -504,24 +497,29 @@ def render_solver(st):
                     else False
                 )
                 row = r.iterations[step - 1]
-                st.markdown("**Interactive search diagram**")
-                st.markdown(visual.description(surface))
+                st.markdown("**Method diagram**")
+                st.markdown(visual.primary_description(surface))
                 st.plotly_chart(
-                    compact_figure(visual.figure(step, surface), digits), width="stretch"
+                    compact_figure(visual.primary_figure(step, surface), digits),
+                    width="stretch",
                 )
                 st.markdown("**Iteration details**")
                 record_table(st, row, digits)
                 if len(a.variables) == 1 and any(
                     k in row for k in ("derivative", "first_derivative")
                 ):
-                    st.markdown("**Objective curve**")
-                    st.markdown(
-                        "Shows the actual function values at the sampled points, rather than their slopes."
-                    )
+                    st.markdown("**Additional derivative view**")
+                    st.markdown(visual.description(surface))
                     st.plotly_chart(
-                        compact_figure(visual.figure(step, objective_view=True), digits),
+                        compact_figure(visual.figure(step), digits),
                         width="stretch",
                     )
+                    if a.method == "secant":
+                        st.markdown("**Objective curve only**")
+                        st.plotly_chart(
+                            compact_figure(visual.figure(step, objective_view=True), digits),
+                            width="stretch",
+                        )
                 if "lower" in row and "upper" in row:
                     st.markdown("**Interval narrowing**")
                     st.markdown(
@@ -539,6 +537,9 @@ def render_solver(st):
                 )
             except (ValueError, ImportError) as exc:
                 st.info(f"Interactive view unavailable: {exc}")
+        if comparison_figure is not None:
+            with st.expander("Additional method comparison graph"):
+                st.plotly_chart(comparison_figure, width="stretch")
         for warning in warnings:
             st.warning(warning)
         with st.expander("Static graphs & downloads"):

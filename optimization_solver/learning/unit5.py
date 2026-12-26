@@ -11,6 +11,7 @@ from ..linear_programming import LinearProgram, SimplexSolver
 from ..lp_integration import LPIntegration
 from ..question_assistant import AssistantPanel
 from ..workspace_ui import WorkspaceUI
+from ..recommendation import MethodIntent
 from ..worked_steps import WorkedSteps
 from ..constrained import GraphicalSolver
 
@@ -124,7 +125,6 @@ class UnitFiveLab:
             horizontal=True,
         )
         objective, constraints = WorkspaceUI.lp_input(c, A, b, senses)
-        preferred = ()
         try:
             if mode == "Natural language":
                 question = st.text_area(
@@ -137,8 +137,10 @@ class UnitFiveLab:
                     key="u5_question_" + example,
                     height=150,
                 )
-                question, preferred = AssistantPanel.render(st, question, 5, "u5_ai")
+                original_question = AssistantPanel.source(st, question, 5)
+                question, _ai_suggestions = AssistantPanel.render(st, question, 5, "u5_ai")
             else:
+                original_question = None
                 goal, objective, constraints = WorkspaceUI.equation_fields(
                     st, goal, objective, constraints, "u5_" + example
                 )
@@ -158,7 +160,8 @@ class UnitFiveLab:
                         "Reason": "Two-variable linear model; compare feasible corners.",
                     }
                 )
-            ranked = WorkspaceUI.recommendations(st, rows, preferred)
+            explicit = MethodIntent.requested(original_question, 5)
+            ranked = WorkspaceUI.recommendations(st, rows, (explicit,) if explicit else ())
             method = st.selectbox("Method to solve", ranked, key="u5_method_" + repr(ranked))
             signature = (question, method, example)
             solver = SimplexSolver()
@@ -224,16 +227,6 @@ class UnitFiveLab:
                 WorkedSteps.simplex(st, result["history"])
             WorkedSteps.tableau_history(st, result["history"])
         with tabs[2]:
-            fig = go.Figure()
-            hist = [r for r in result["history"] if r["phase"] == "II"]
-            fig.add_scatter(
-                x=list(range(len(hist))),
-                y=[float(r["tableau"][-1, -1]) * (1 if goal == "max" else -1) for r in hist],
-                mode="lines+markers",
-                name="Objective",
-            )
-            fig.update_layout(xaxis_title="Phase II tableau", yaxis_title="Original objective")
-            st.plotly_chart(fig, key="u5_history")
             if len(c) == 2:
                 st.subheader("Graphical workspace")
                 try:
@@ -310,6 +303,17 @@ class UnitFiveLab:
                         st.plotly_chart(fig3, key="u5_vertices3d")
                 except ValueError as exc:
                     st.info(str(exc))
+            st.caption("Additional view: objective value at each Phase II tableau.")
+            fig = go.Figure()
+            hist = [r for r in result["history"] if r["phase"] == "II"]
+            fig.add_scatter(
+                x=list(range(len(hist))),
+                y=[float(r["tableau"][-1, -1]) * (1 if goal == "max" else -1) for r in hist],
+                mode="lines+markers",
+                name="Objective",
+            )
+            fig.update_layout(xaxis_title="Phase II tableau", yaxis_title="Original objective")
+            st.plotly_chart(fig, key="u5_history")
         resources = []
         profits = []
         records = []
@@ -492,6 +496,26 @@ class UnitFiveLab:
             except ImportError:
                 st.info("Install openpyxl to enable Excel exports.")
 
+    # // Function Name : simplex_path
+    # // Description   : Recover the real Phase II corner points from stored tableau bases.
+    # // Input         : problem, result
+    # // Output        : Tuple of feasible corner coordinates in recorded order
+    # // Author        : Aditya Bhaskar Sanap
+    # // Date          : 26/12/2026
+    @staticmethod
+    def simplex_path(problem, result):
+        """Never invent intermediate points or join infeasible Phase I iterations."""
+        path = []
+        for row in result["history"]:
+            if row["phase"] != "II":
+                continue
+            values = dict(zip(row["basis"], row["tableau"][:-1, -1]))
+            point = tuple(float(values.get(name, 0)) for name in ("x1", "x2"))
+            if not np.isfinite(point).all() or not problem.feasible(point):
+                return ()
+            path.append(point)
+        return tuple(path)
+
     # // Function Name : render_geometry
     # // Description   : Reuse the Unit 4 graphical workspace for two-variable LPs.
     # // Input         : self, st, model, result
@@ -514,7 +538,12 @@ class UnitFiveLab:
         problem = ConstrainedProblem.parse(model.goal, obj, cons)
         graphical = GraphicalSolver().solve(problem)
         st.caption("Graphical optimization independently checks the Simplex result.")
-        GraphWorkspace().render(st, problem, graphical, key="u5_geo")
+        path = self.simplex_path(problem, result)
+        if path:
+            st.caption(
+                "The dotted path follows the recorded Phase II basic feasible solutions."
+            )
+        GraphWorkspace().render(st, problem, graphical, key="u5_geo", simplex_path=path)
         rows, agree = LPIntegration.compare(model, result, graphical)
         st.dataframe(pd.DataFrame(rows))
         if not agree:

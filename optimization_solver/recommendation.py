@@ -2,9 +2,49 @@
 
 from dataclasses import dataclass
 import math
+import re
 from .expression_parser import ExpressionParser
-from .analyzer import OptimizationAnalyzer
+from .analyzer import ALIASES, OptimizationAnalyzer
 from .function_analyzer import FunctionAnalyzer
+
+
+class MethodIntent:
+    """Recognize explicit method instructions separately from model suggestions."""
+
+    ALIASES = {
+        2: ALIASES,
+        3: {
+            "Steepest Descent Method": r"steepest descent(?: method)?",
+            "Conjugate Gradient Method": r"conjugate gradient(?: method)?",
+        },
+        4: {
+            "Graphical optimization": r"graphical(?: optimization| method)?",
+            "Simplex": r"simplex(?: method)?",
+        },
+        5: {
+            "Graphical optimization": r"graphical(?: optimization| method)?",
+            "Simplex": r"simplex(?: method)?",
+        },
+    }
+
+    # // Function Name : requested
+    # // Description   : Detect one explicitly requested method in the original question.
+    # // Input         : cls, question, unit
+    # // Output        : Method identifier or None
+    # // Author        : Aditya Bhaskar Sanap
+    # // Date          : 26/12/2026
+    @classmethod
+    def requested(cls, question, unit):
+        text = (question or "").replace("–", "-").replace("−", "-")
+        hits = []
+        for method, alias in cls.ALIASES.get(unit, {}).items():
+            pattern = (
+                r"(?<!without )(?<!not )\b(?:using|use|apply|by|via|with)\s+"
+                r"(?:the\s+)?(?:" + alias + r")\b"
+            )
+            if re.search(pattern, text, re.I):
+                hits.append(method)
+        return hits[0] if len(hits) == 1 else None
 
 
 @dataclass(frozen=True)
@@ -22,13 +62,25 @@ class MethodRecommendation:
 class RecommendationEngine:
     """Evaluate all nine methods without executing any numerical solver."""
 
+    RELIABILITY_ORDER = (
+        "bisection",
+        "golden_section",
+        "interval_halving",
+        "secant",
+        "newton_raphson",
+        "hooke_jeeves",
+        "univariate_search",
+        "fixed_bracketing",
+        "variable_bracketing",
+    )
+
     # // Function Name : recommend
     # // Description   : Evaluate method suitability against a parsed request.
     # // Input         : question
     # // Output        : tuple of MethodRecommendation
     # // Author        : Aditya Bhaskar Sanap
     # // Date          : 02/12/2026
-    def recommend(self, question, *, policy="reliability"):
+    def recommend(self, question, *, policy="reliability", original_question=None):
         """Return conservative recommendations; never discard explicit bounds."""
         import re
 
@@ -79,7 +131,13 @@ class RecommendationEngine:
         smooth = profile.differentiability == "twice differentiable"
         continuous = profile.continuity == "continuous"
         unimodal = profile.unimodality.startswith("unimodal")
-        derivative_free = bool(re.search(r"derivative.free|without derivatives", q, re.I))
+        derivative_free = bool(
+            re.search(
+                r"derivative.free|without (?:using )?derivatives",
+                q + " " + (original_question or ""),
+                re.I,
+            )
+        )
         bracket_ok = False
         if bounded and n == 1 and smooth:
             try:
@@ -87,6 +145,27 @@ class RecommendationEngine:
                 a, b = [sign * parser.evaluate(d, {profile.variables[0]: v}) for v in bounds]
                 bracket_ok = a <= 0 <= b and a != b
             except (ValueError, TypeError):
+                pass
+        midpoint_evidence = ""
+        if bracket_ok and not derivative_free and "tolerance" in p:
+            try:
+                midpoint = bounds[0] + (bounds[1] - bounds[0]) / 2
+                point = {profile.variables[0]: midpoint}
+                gradient = parser.evaluate(d, point)
+                curvature = sign * parser.evaluate(
+                    parser.derivative(f, next(iter(f.free_symbols)), 2), point
+                )
+                if (
+                    p["tolerance"] > 0
+                    and abs(gradient) <= p["tolerance"]
+                    and curvature > 0
+                    and a < 0 < b
+                ):
+                    midpoint_evidence = (
+                        f"First midpoint x = {midpoint:.6g} satisfies the derivative "
+                        "tolerance and curvature test."
+                    )
+            except (ValueError, TypeError, ArithmeticError):
                 pass
         rows = []
         specs = [
@@ -215,6 +294,8 @@ class RecommendationEngine:
                             "Not applicable",
                             "Initial point is invalid or has the wrong dimension.",
                         )
+            if key == "bisection" and status == "Applicable" and midpoint_evidence:
+                reason += " " + midpoint_evidence
             if missing and status in ("Applicable", "Preliminary"):
                 status = "Conditional"
             rows.append(
@@ -223,15 +304,7 @@ class RecommendationEngine:
         # Prefer robust bracketed search, then derivative-free bounded search;
         # for unbounded local problems prefer Newton or pattern search.
         priorities = {
-            "reliability": (
-                "bisection",
-                "golden_section",
-                "interval_halving",
-                "secant",
-                "newton_raphson",
-                "hooke_jeeves",
-                "univariate_search",
-            ),
+            "reliability": self.RELIABILITY_ORDER,
             "efficiency": (
                 "newton_raphson",
                 "secant",
@@ -260,7 +333,7 @@ class RecommendationEngine:
                 pass
         for key in priority:
             for i, row in enumerate(rows):
-                if row.method == key and row.status == "Applicable":
+                if row.method == key and row.status == "Applicable" and not row.preliminary:
                     rows[i] = MethodRecommendation(
                         row.method,
                         row.name,
@@ -274,6 +347,40 @@ class RecommendationEngine:
                     )
                     return tuple(rows)
         return tuple(rows)
+
+    # // Function Name : ranked
+    # // Description   : Return a deterministic top three of locally executable methods.
+    # // Input         : question, original_question, limit
+    # // Output        : Ordered MethodRecommendation records
+    # // Author        : Aditya Bhaskar Sanap
+    # // Date          : 26/12/2026
+    def ranked(self, question, *, original_question=None, limit=3):
+        """Rank mathematical eligibility, not the order supplied by an LLM."""
+        rows = self.recommend(question, original_question=original_question)
+        requested = OptimizationAnalyzer().analyze(question)
+        if original_question is not None and original_question != question:
+            explicit = MethodIntent.requested(original_question, 2)
+        else:
+            explicit = (
+                requested.method if requested.reason == "Explicit method request." else None
+            )
+        eligible = [
+            row
+            for row in rows
+            if row.status in ("Recommended", "Applicable", "Preliminary", "Conditional")
+            and not row.missing
+            and (not row.preliminary or row.method == explicit)
+            and OptimizationAnalyzer().analyze(question, method_override=row.method).ready
+        ]
+        status_order = {"Recommended": 0, "Applicable": 1, "Preliminary": 2, "Conditional": 3}
+        eligible.sort(
+            key=lambda row: (
+                row.method != explicit,
+                status_order[row.status],
+                self.RELIABILITY_ORDER.index(row.method),
+            )
+        )
+        return tuple(eligible[:limit])
 
     # // Function Name : compact_reason
     # // Description   : Shorten known recommendation messages for display.

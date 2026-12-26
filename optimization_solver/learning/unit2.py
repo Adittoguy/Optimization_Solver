@@ -217,8 +217,11 @@ class UnitTwoLab:
                 if len(rows) > 1
                 else 1
             )
-            st.caption(visual.description())
-            st.plotly_chart(visual.figure(step), width="stretch", key="u2_demo_chart")
+            st.caption(visual.primary_description())
+            st.plotly_chart(visual.primary_figure(step), width="stretch", key="u2_demo_chart")
+            if run.analysis.method in ("newton_raphson", "bisection", "secant"):
+                st.caption("Additional derivative view: " + visual.description())
+                st.plotly_chart(visual.figure(step), width="stretch", key="u2_demo_derivative")
             st.dataframe(
                 display_frame(pd.DataFrame([rows[step - 1]]), 6),
                 hide_index=True,

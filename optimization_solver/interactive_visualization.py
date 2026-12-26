@@ -232,6 +232,79 @@ class InteractiveVisualizer(OptimizationVisualizer):
         )
         return fig
 
+    # // Function Name : primary_figure
+    # // Description   : Plot the chapter's method diagram from recorded numerical history.
+    # // Input         : self, step, surface
+    # // Output        : Plotly figure
+    # // Author        : Aditya Bhaskar Sanap
+    # // Date          : 26/12/2026
+    def primary_figure(self, step, surface=False):
+        """Match the method's reference diagram before extra diagnostic views."""
+        method = self.run.analysis.method
+        if len(self.variables) != 1 or method not in ("newton_raphson", "bisection", "secant"):
+            return self.figure(step, surface)
+        if method == "secant":
+            # Figure 2.11 shows both the objective curve and derivative secants.
+            fig = self.figure(step)
+            xs = np.asarray(fig.data[0].x, dtype=float)
+            fig.add_trace(
+                go.Scatter(
+                    x=xs, y=self._values(self.expression, xs), name="f(x)", connectgaps=False
+                )
+            )
+            derivative = sp.diff(self.expression, self.variables[0])
+            sx, sy = [], []
+            for row in self.result.iterations[:step]:
+                endpoints = [row["lower"], row["upper"]]
+                slopes = self._values(derivative, np.asarray(endpoints))
+                sx.extend([*endpoints, None])
+                sy.extend([*slopes, None])
+            fig.add_scatter(
+                x=sx,
+                y=sy,
+                mode="lines+markers",
+                line=dict(dash="dot"),
+                name="Recorded derivative secants",
+            )
+            fig.update_yaxes(title="f(x) and f′(x)")
+            return fig
+
+        # Figures 2.9 and 2.10 use the objective curve, not the derivative curve.
+        fig = self.figure(step, objective_view=True)
+        if method == "bisection":
+            bounds = sorted(
+                {
+                    row[key]
+                    for row in self.result.iterations[:step]
+                    for key in ("lower", "upper")
+                }
+            )
+            values = self._values(self.expression, np.asarray(bounds))
+            fig.add_scatter(
+                x=[x for x, y in zip(bounds, values)],
+                y=values,
+                mode="markers",
+                marker=dict(symbol="line-ns-open", size=12),
+                name="Recorded interval endpoints",
+            )
+            for x in bounds:
+                fig.add_vline(x=x, line=dict(color="royalblue", width=1, dash="dot"))
+        return fig
+
+    # // Function Name : primary_description
+    # // Description   : Explain the reference diagram without claiming a new numerical result.
+    # // Input         : self, surface
+    # // Output        : Text
+    # // Author        : Aditya Bhaskar Sanap
+    # // Date          : 26/12/2026
+    def primary_description(self, surface=False):
+        descriptions = {
+            "newton_raphson": "Objective curve with the recorded successive Newton–Raphson points.",
+            "bisection": "Objective curve with evaluated midpoints and the progressively narrowed interval endpoints.",
+            "secant": "Objective and derivative curves with the actual derivative secant segments and search points.",
+        }
+        return descriptions.get(self.run.analysis.method, self.description(surface))
+
     # //////////////////////////////////////////////////////////////
     # // Function Name : convergence_figure
     # // Description   : See docstring.

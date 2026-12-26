@@ -87,6 +87,7 @@ class GraphWorkspace:
         selected=(),
         theme="Dark",
         revision="graph",
+        simplex_path=(),
     ):
         """Build an equal-scale interactive graph with independent display toggles."""
         a = np.linspace(-extent, extent, 301)
@@ -206,6 +207,16 @@ class GraphWorkspace:
                 ],
                 hovertemplate="x₁=%{x:.6g}<br>x₂=%{y:.6g}<br>f=%{customdata:.6g}<extra></extra>",
             )
+        if simplex_path:
+            fig.add_scatter(
+                x=[point[0] for point in simplex_path],
+                y=[point[1] for point in simplex_path],
+                mode="lines+markers",
+                line=dict(width=3, dash="dot", color="#f59e0b"),
+                name="Simplex corner path",
+                text=[f"Phase II tableau {i + 1}" for i in range(len(simplex_path))],
+                hovertemplate="%{text}<br>x₁=%{x:.6g}<br>x₂=%{y:.6g}<extra></extra>",
+            )
         if result.point is not None:
             fig.add_scatter(
                 x=[result.point[0]],
@@ -250,7 +261,7 @@ class GraphWorkspace:
     # // Output        : None
     # // Author        : Aditya Bhaskar Sanap
     # // Date          : 05/12/2026
-    def render(self, st, problem, result, key="u4_geo"):
+    def render(self, st, problem, result, key="u4_geo", *, simplex_path=()):
         """Plot constraints, feasible space and the calculated objective level."""
         left, right = st.columns([1, 2])
         with left:
@@ -273,13 +284,20 @@ class GraphWorkspace:
                         for v in row["point"]
                     ]
                     + [abs(v) * 1.2 for v in (result.point or ())]
+                    + [abs(v) * 1.2 for point in simplex_path for v in point]
                 ),
             )
             level = (
                 result.value if result.status in ("optimal", "multiple", "candidate") else None
             )
             fig = self.figure(
-                problem, result, extent, level=level, selected=[(x, y)], revision=key
+                problem,
+                result,
+                extent,
+                level=level,
+                selected=[(x, y)],
+                revision=key,
+                simplex_path=simplex_path,
             )
             st.plotly_chart(
                 fig,

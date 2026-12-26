@@ -6,6 +6,7 @@ import sympy as sp
 import plotly.graph_objects as go
 from ..question_assistant import AssistantPanel
 from ..workspace_ui import WorkspaceUI
+from ..recommendation import MethodIntent
 from .gradient_solver import GradientSolver
 from .gradient_labs import GradientLabs
 from optimization_solver.ui_components import display_frame, compact_figure
@@ -41,9 +42,10 @@ class GradientDashboard:
         )
         if mode == "Natural language":
             question = st.text_area("Optimization question", key="u3_question", height=130)
-            question, preferred = AssistantPanel.render(st, question, 3, "u3_ai")
+            original_question = AssistantPanel.source(st, question, 3)
+            question, _ai_suggestions = AssistantPanel.render(st, question, 3, "u3_ai")
         else:
-            preferred = ()
+            original_question = None
             goal = st.radio("Goal", ["Minimize", "Maximize"], key="u3_goal", horizontal=True)
             source = st.text_input("Objective expression", "x1^2+x2^2", key="u3_expr")
             point = st.text_input("Initial point", "(1,1)", key="u3_start")
@@ -98,9 +100,12 @@ class GradientDashboard:
             )
         )
         ordered = sorted(recs, key=lambda row: row["Status"] != "Recommended")
-        ranked = WorkspaceUI.recommendations(
-            st, ordered, ((request["method"],) if request.get("method") else ()) + preferred
+        explicit = (
+            MethodIntent.requested(original_question, 3)
+            if original_question is not None and original_question != question
+            else request.get("method")
         )
+        ranked = WorkspaceUI.recommendations(st, ordered, (explicit,) if explicit else ())
         st.caption(
             "Conditional methods require a valid improving analytical step; local convergence is not a global guarantee."
         )
@@ -136,6 +141,10 @@ class GradientDashboard:
                     for m, p, r, sign in runs
                 ]
             )
+        for i, (m, p, r, sign) in enumerate(runs):
+            self.result(st, solver, request, m, p, r, sign, graphs, "u3_result_" + str(i))
+
+        if len(runs) > 1:
             if graphs:
                 fig = go.Figure()
                 for m, p, r, sign in runs:
@@ -151,8 +160,6 @@ class GradientDashboard:
                 st.caption(
                     "Compare objective progress from the same initial point; fewer iterations need not mean lower runtime."
                 )
-        for i, (m, p, r, sign) in enumerate(runs):
-            self.result(st, solver, request, m, p, r, sign, graphs, "u3_result_" + str(i))
 
     # // Function Name : result
     # // Description   : Render textbook steps, table, graph and CSV/XLSX/HTML downloads.
@@ -292,6 +299,13 @@ class GradientDashboard:
             if not graphs:
                 st.caption("Enable Generate graphs in the sidebar.")
             if graphs:
+                GradientLabs().plots(
+                    st,
+                    request["problem"],
+                    [request["point"]] + [list(row["updated"]) for row in rows],
+                    key,
+                    contour_first=(method == solver.METHODS[1]),
+                )
                 fig = go.Figure(
                     go.Scatter(
                         x=list(range(len(rows) + 1)),
@@ -303,12 +317,6 @@ class GradientDashboard:
                 fig.update_layout(xaxis_title="Iteration", yaxis_title="Original objective")
                 st.plotly_chart(compact_figure(fig), width="stretch", key=key + "_progress")
                 st.caption("Objective value at each successive solution point.")
-                GradientLabs().plots(
-                    st,
-                    request["problem"],
-                    [request["point"]] + [list(row["updated"]) for row in rows],
-                    key,
-                )
         with downloads_tab:
             st.download_button(
                 "Download CSV",

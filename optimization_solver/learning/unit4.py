@@ -4,6 +4,7 @@ from ..lp_integration import LPIntegration
 from ..linear_programming import SimplexSolver
 from ..question_assistant import AssistantPanel
 from ..workspace_ui import WorkspaceUI
+from ..recommendation import MethodIntent
 from ..worked_steps import WorkedSteps
 from ..ui_components import display_frame
 import numpy as np
@@ -209,7 +210,6 @@ class UnitFourLab:
             key="u4_mode",
             horizontal=True,
         )
-        preferred = ()
         if mode == "Natural language":
             question = st.text_area(
                 "Optimization question",
@@ -217,8 +217,10 @@ class UnitFourLab:
                 key="u4_q_" + example,
                 height=150,
             )
-            question, preferred = AssistantPanel.render(st, question, 4, "u4_ai")
+            original_question = AssistantPanel.source(st, question, 4)
+            question, _ai_suggestions = AssistantPanel.render(st, question, 4, "u4_ai")
         else:
+            original_question = None
             goal, obj, cons = WorkspaceUI.equation_fields(st, goal, obj, cons, "u4_" + example)
             question = WorkspaceUI.question(goal, obj, cons)
         try:
@@ -228,7 +230,8 @@ class UnitFourLab:
                 for row in LPIntegration.recommendations(p)
                 if row["Applicability"] in ("Recommended", "Applicable")
             ]
-            ranked = WorkspaceUI.recommendations(st, available, preferred)
+            explicit = MethodIntent.requested(original_question, 4)
+            ranked = WorkspaceUI.recommendations(st, available, (explicit,) if explicit else ())
         except (ValueError, ArithmeticError) as exc:
             st.info(str(exc))
             return
