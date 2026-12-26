@@ -3,9 +3,17 @@
 from dataclasses import dataclass
 import json
 import os
+import socket
+import ssl
+from http.client import HTTPException
 from time import monotonic
 from urllib.request import Request, urlopen
-from urllib.error import URLError
+from urllib.error import HTTPError, URLError
+from urllib.parse import urlsplit
+
+
+class InterpretationError(ValueError):
+    """A user-safe diagnostic that never includes credentials or provider output."""
 
 
 @dataclass(frozen=True)
@@ -69,40 +77,135 @@ class QuestionAssistant:
     # // Date          : 26/12/2026
     @staticmethod
     def configured():
-        return bool(os.getenv("OM_LLM_API_KEY") and os.getenv("OM_LLM_MODEL"))
+        return bool(
+            os.getenv("OM_LLM_API_KEY", "").strip()
+            and os.getenv("OM_LLM_MODEL", "").strip()
+        )
+
+    # // Function Name : _http_error
+    # // Description   : Classify provider status codes without exposing response data.
+    # // Author        : Aditya Bhaskar Sanap
+    # // Input         : status
+    # // Output        : A user-safe diagnostic.
+    # // Date          : 26/12/2026
+    @staticmethod
+    def _http_error(status):
+        messages = {
+            400: "The provider rejected the request. Check model support for JSON mode and the completion token limit.",
+            401: "The provider rejected authentication. Check OM_LLM_API_KEY.",
+            403: "Access was denied. Check provider permissions and network restrictions.",
+            404: "The endpoint or model was not found. Check OM_LLM_BASE_URL and OM_LLM_MODEL.",
+            413: "The request was too large. Try a shorter question.",
+            429: "The provider rate limit or quota was reached. Wait and try again.",
+        }
+        detail = messages.get(status)
+        if detail is None:
+            if 500 <= status <= 599:
+                detail = "The provider is experiencing a server error. Try again later."
+            else:
+                detail = "The provider did not accept the request. Check its configuration."
+        return InterpretationError(f"AI provider HTTP {status}: {detail}")
+
+    # // Function Name : _network_error
+    # // Description   : Classify connection failures without printing the underlying exception.
+    # // Author        : Aditya Bhaskar Sanap
+    # // Input         : reason
+    # // Output        : A user-safe diagnostic.
+    # // Date          : 26/12/2026
+    @staticmethod
+    def _network_error(reason):
+        if isinstance(reason, ssl.SSLError):
+            detail = "TLS certificate or secure connection failed. Check Python's trusted certificates."
+        elif isinstance(reason, (TimeoutError, socket.timeout)):
+            detail = "The provider request timed out. Try again."
+        elif isinstance(reason, socket.gaierror):
+            detail = "The provider hostname could not be resolved. Check DNS and the endpoint."
+        else:
+            detail = "Could not connect to the provider. Check internet access, proxy and endpoint."
+        return InterpretationError(f"AI network error: {detail}")
 
     # // Function Name : _request
     # // Description   : Send only the question and interpretation instructions.
     # // Author        : Aditya Bhaskar Sanap
     # // Input         : messages
-    # // Output        : See return value and docstring.
+    # // Output        : The model response text, not a numerical solution.
     # // Date          : 26/12/2026
     @staticmethod
     def _request(messages):
-        base = os.getenv("OM_LLM_BASE_URL", "https://api.openai.com/v1").rstrip("/")
-        if not base.startswith("https://"):
-            raise ValueError("Configure an HTTPS LLM endpoint.")
+        api_key = os.getenv("OM_LLM_API_KEY", "").strip()
+        model = os.getenv("OM_LLM_MODEL", "").strip()
+        base = os.getenv(
+            "OM_LLM_BASE_URL", "https://api.openai.com/v1"
+        ).strip().rstrip("/")
+        if not api_key or not model:
+            raise InterpretationError("Set OM_LLM_API_KEY and OM_LLM_MODEL before starting Streamlit.")
+        try:
+            endpoint = urlsplit(base)
+            if (
+                endpoint.scheme != "https"
+                or not endpoint.hostname
+                or endpoint.username is not None
+                or endpoint.password is not None
+                or endpoint.query
+                or endpoint.fragment
+            ):
+                raise ValueError
+        except ValueError:
+            raise InterpretationError("Configure a valid HTTPS LLM base URL.") from None
+        if base.endswith("/chat/completions"):
+            url = base
+        else:
+            url = base + "/chat/completions"
         body = {
-            "model": os.environ["OM_LLM_MODEL"],
+            "model": model,
             "messages": messages,
-            "max_tokens": 900,
+            "max_tokens": 2048,
             "response_format": {"type": "json_object"},
         }
-        request = Request(
-            base + "/chat/completions",
-            data=json.dumps(body).encode(),
-            headers={
-                "Authorization": "Bearer " + os.environ["OM_LLM_API_KEY"],
-                "Content-Type": "application/json",
-            },
-            method="POST",
-        )
         try:
-            with urlopen(request, timeout=20) as response:
-                payload = json.loads(response.read(65536))
-            return payload["choices"][0]["message"]["content"]
-        except (URLError, TimeoutError, ValueError, KeyError, IndexError, TypeError):
-            raise ValueError("Question interpretation service is unavailable.") from None
+            request = Request(
+                url,
+                data=json.dumps(body).encode(),
+                headers={
+                    "Authorization": "Bearer " + api_key,
+                    "Content-Type": "application/json",
+                    "Accept": "application/json",
+                    "User-Agent": "IntelligentOptimizationSolver/1.3",
+                },
+                method="POST",
+            )
+            with urlopen(request, timeout=45) as response:
+                raw = response.read(262145)
+        except HTTPError as exc:
+            error = QuestionAssistant._http_error(exc.code)
+            exc.close()
+            raise error from None
+        except URLError as exc:
+            raise QuestionAssistant._network_error(exc.reason) from None
+        except (OSError, HTTPException) as exc:
+            raise QuestionAssistant._network_error(exc) from None
+        except (ValueError, UnicodeError):
+            raise InterpretationError("Check the provider endpoint and API configuration.") from None
+
+        if len(raw) > 262144:
+            raise InterpretationError("The AI provider returned an unexpectedly large response.")
+        try:
+            payload = json.loads(raw)
+            choice = payload["choices"][0]
+            if choice.get("finish_reason") == "length":
+                raise InterpretationError(
+                    "The model reached its completion token limit. Try a shorter question or another model."
+                )
+            content = choice["message"]["content"]
+            if not isinstance(content, str) or not content.strip():
+                raise InterpretationError("The AI provider returned an empty interpretation.")
+            return content
+        except InterpretationError:
+            raise
+        except (ValueError, KeyError, IndexError, TypeError, AttributeError):
+            raise InterpretationError(
+                "The AI provider returned an invalid completion response. Check model and endpoint compatibility."
+            ) from None
 
     # // Function Name : interpret
     # // Description   : Validate a proposed mathematical input and allowlisted method IDs.
@@ -112,9 +215,9 @@ class QuestionAssistant:
     # // Date          : 26/12/2026
     def interpret(self, question, unit=None):
         if (unit is not None and unit not in self.METHODS) or not isinstance(question, str):
-            raise ValueError("Choose a numerical workspace.")
+            raise InterpretationError("Choose a numerical workspace.")
         if not 1 <= len(question.strip()) <= 4000:
-            raise ValueError("Enter a question of at most 4000 characters.")
+            raise InterpretationError("Enter a question of at most 4000 characters.")
         schema = "question (string), methods (array of up to 3 ranked method IDs), missing (array of strings)."
         if unit is None:
             schema = "unit (integer 2–5, or null if unsupported), " + schema
@@ -166,7 +269,7 @@ class QuestionAssistant:
             if (not proposed.strip() or target is None) and not missing:
                 raise ValueError
         except (ValueError, TypeError, KeyError):
-            raise ValueError(
+            raise InterpretationError(
                 "The interpreter returned an invalid response. Use manual input."
             ) from None
         if missing:
@@ -219,6 +322,8 @@ class AssistantPanel:
                 with st.spinner("Interpreting question…"):
                     proposal = QuestionAssistant().interpret(question, unit)
                 st.session_state[state_key] = (question, proposal)
+            except InterpretationError as exc:
+                st.warning(f"{exc} You can continue with manual input.")
             except Exception:
                 st.warning("AI interpretation unavailable. You can continue with manual input.")
         saved = st.session_state.get(state_key)
@@ -276,6 +381,8 @@ class AssistantPanel:
                         with st.spinner("Interpreting question…"):
                             proposal = QuestionAssistant().interpret(question)
                         st.session_state["om_global_proposal"] = (question, proposal)
+                    except InterpretationError as exc:
+                        st.warning(f"{exc} You can continue with manual input.")
                     except Exception:
                         st.warning(
                             "Interpretation unavailable. Choose a unit and enter the equations manually."
