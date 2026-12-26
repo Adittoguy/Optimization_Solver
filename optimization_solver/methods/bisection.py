@@ -18,7 +18,7 @@ class Bisection(BaseOptimizationMethod):
     # /////////////////////////////////////////////////////////////////////////////////////////////////
     def solve(self, *, expression, lower, upper, tolerance=0.01, max_iterations=1000):
         """Find a stationary minimum using a derivative sign bracket."""
-        validate(max_iterations, tolerance)
+        validate(max_iterations, *(() if tolerance is None else (tolerance,)))
         interval(lower, upper)
         p, e, s, f = objective(expression)
         d = p.derivative(e, s[0])
@@ -60,7 +60,7 @@ class Bisection(BaseOptimizationMethod):
                     derivative=g,
                 )
             )
-            if abs(g) <= tolerance:
+            if g == 0 if tolerance is None else abs(g) <= tolerance:
                 h = p.evaluate(dd, {key: x})
                 return finish(
                     r,
@@ -68,9 +68,17 @@ class Bisection(BaseOptimizationMethod):
                     (x,),
                     h > 0,
                     (
-                        "Derivative tolerance reached; positive curvature."
+                        (
+                            "Exact stationary point; positive curvature."
+                            if tolerance is None
+                            else "Derivative tolerance reached; positive curvature."
+                        )
                         if h > 0
-                        else "Derivative tolerance reached; minimum not certified by curvature."
+                        else (
+                            "Exact stationary point; optimum not certified by curvature."
+                            if tolerance is None
+                            else "Derivative tolerance reached; minimum not certified by curvature."
+                        )
                     ),
                     (a, b),
                 )
@@ -80,4 +88,9 @@ class Bisection(BaseOptimizationMethod):
                 a, ga = x, g
             else:
                 b, gb = x, g
-        return finish(r, f, (x,), False, "Iteration or resolution limit.", (a, b))
+        message = (
+            f"Completed {max_iterations} requested iterations. No derivative tolerance was specified."
+            if tolerance is None and len(r.iterations) == max_iterations
+            else "Iteration or resolution limit."
+        )
+        return finish(r, f, (x,), False, message, (a, b))

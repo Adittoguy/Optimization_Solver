@@ -64,10 +64,15 @@ class WorkedSteps:
                 )
             st.write("3. Evaluate the derivative and objective.")
             st.latex(rf"g'({x})\approx {gx},\quad g({x})\approx {fmt(row['fx'])}")
-            st.write(
-                f"4. Check |g′| = {fmt(abs(row['derivative']))} against tolerance {fmt(tolerance)}."
-            )
-            if abs(row["derivative"]) <= tolerance:
+            if tolerance is None:
+                st.write("4. Use the requested iteration count; no tolerance was supplied.")
+                stationary = row["derivative"] == 0
+            else:
+                st.write(
+                    f"4. Check |g′| = {fmt(abs(row['derivative']))} against tolerance {fmt(tolerance)}."
+                )
+                stationary = abs(row["derivative"]) <= tolerance
+            if stationary:
                 st.write(
                     "Derivative criterion met; curvature is checked before reporting convergence."
                 )
@@ -84,19 +89,26 @@ class WorkedSteps:
             st.latex(
                 rf"x_0={x},\quad g(x_0)={fmt(row['fx'])},\quad g'(x_0)={g},\quad g''(x_0)={h}"
             )
-            st.write(
-                f"2. Check |g′| = {fmt(abs(row['first_derivative']))} against tolerance {fmt(tolerance)}."
-            )
-            if abs(row["first_derivative"]) <= tolerance:
+            if tolerance is None:
+                st.write("2. Use the requested iteration count; no tolerance was supplied.")
+                stationary = row["first_derivative"] == 0
+            else:
+                st.write(
+                    f"2. Check |g′| = {fmt(abs(row['first_derivative']))} against tolerance {fmt(tolerance)}."
+                )
+                stationary = abs(row["first_derivative"]) <= tolerance
+            if stationary:
                 st.write("Stationarity criterion met; check curvature.")
             elif row["second_derivative"] == 0:
                 st.write("Zero curvature: the Newton update is undefined.")
             else:
-                nxt = row["x"] - row["first_derivative"] / row["second_derivative"]
+                nxt = row.get(
+                    "next_x", row["x"] - row["first_derivative"] / row["second_derivative"]
+                )
                 st.latex(
                     rf"x_1=x_0-\frac{{g'(x_0)}}{{g''(x_0)}}={x}-\frac{{{g}}}{{{h}}}\approx {fmt(nxt)}"
                 )
-                if len(result.iterations) == 1:
+                if "next_x" not in row and len(result.iterations) == 1:
                     st.caption(
                         "Calculated trial update; see stopping status to determine whether it was recorded."
                     )
@@ -117,9 +129,14 @@ class WorkedSteps:
                 "3. Compare the samples and retain the interval containing the estimated minimum."
             )
             st.latex(rf"[a_1,b_1]=[{fmt(row['next_lower'])},{fmt(row['next_upper'])}]")
-            st.write(
-                f"4. Relative interval width = {fmt(row['relative_width'])}; tolerance = {fmt(tolerance)}."
-            )
+            if tolerance is None:
+                st.write(
+                    f"4. Relative interval width = {fmt(row['relative_width'])}; continue for the requested iteration count."
+                )
+            else:
+                st.write(
+                    f"4. Relative interval width = {fmt(row['relative_width'])}; tolerance = {fmt(tolerance)}."
+                )
         elif method in ("fixed_bracketing", "variable_bracketing"):
             st.write("1. Start at the lower bound and evaluate the first sample.")
             st.latex(rf"x_0={fmt(row['x'])},\quad g(x_0)={fmt(row['fx'])}")

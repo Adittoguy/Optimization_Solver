@@ -108,7 +108,9 @@ class OptimizationVisualizer:
             vals = [
                 r[k] for k in ("fx", "f1", "f2", "fm", "f_mid") if k in r and r[k] is not None
             ]
-            if vals:
+            if "next_fx" in r:
+                pairs.append((r.get("iteration", i), r["next_fx"]))
+            elif vals:
                 pairs.append((r.get("iteration", i), min(vals)))
         if not pairs:
             raise ValueError("No objective values recorded.")

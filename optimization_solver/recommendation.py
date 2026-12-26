@@ -4,7 +4,7 @@ from dataclasses import dataclass
 import math
 import re
 from .expression_parser import ExpressionParser
-from .analyzer import ALIASES, OptimizationAnalyzer
+from .analyzer import ALIASES, BUDGET_METHODS, OptimizationAnalyzer, QuestionParameters
 from .function_analyzer import FunctionAnalyzer
 
 
@@ -82,41 +82,10 @@ class RecommendationEngine:
     # // Date          : 02/12/2026
     def recommend(self, question, *, policy="reliability", original_question=None):
         """Return conservative recommendations; never discard explicit bounds."""
-        import re
-
         r = OptimizationAnalyzer().analyze(question)
-        # The legacy selector filters parameters for its chosen method. Recover
-        # all recognized parameters using its own extraction rules, not a new NLP parser.
-        from .analyzer import NUM
-
-        p = dict(r.parameters)
         q = question.replace("−", "-").replace("–", "-")
-        m = re.search(r"\[\s*(" + NUM + r")\s*,\s*(" + NUM + r")\s*\]", q, re.I)
-        if m:
-            p.update(lower=float(m[1]), upper=float(m[2]))
-        for key, pattern in {
-            "tolerance": r"tolerance|precision|epsilon|ε",
-            "delta": r"step size|delta|δ",
-            "alpha": r"alpha|α",
-            "ratio": r"ratio",
-            "max_iterations": r"max(?:imum)? iterations",
-        }.items():
-            m = re.search(r"(?:" + pattern + r")\s*(?:=|of|is|:)??\s*(" + NUM + r")", q, re.I)
-            if m:
-                p[key] = float(m[1])
-        m = re.search(
-            r"(?:initial (?:guess|point)|starting (?:point|at)|x_?0)\s*(?:=|:|of)?\s*(\([^)]*\)|"
-            + NUM
-            + r")",
-            q,
-            re.I,
-        )
-        if m:
-            p["initial"] = (
-                tuple(float(v.strip()) for v in m[1][1:-1].split(","))
-                if m[1].startswith("(")
-                else float(m[1])
-            )
+        # Reuse the same extraction rules without the selector's method-specific filtering.
+        p = QuestionParameters.extract(q)
         if r.goal not in ("minimize", "maximize"):
             raise ValueError("Specify minimize or maximize.")
         bounded = "lower" in p and "upper" in p
@@ -194,6 +163,11 @@ class RecommendationEngine:
                     )
                 )
             )
+            budget_only = (
+                key in BUDGET_METHODS and "max_iterations" in p and "tolerance" not in p
+            )
+            if budget_only:
+                required = tuple(k for k in required if k != "tolerance")
             missing = [k for k in required if k not in p]
             for k in ("tolerance", "alpha", "delta", "ratio", "max_iterations"):
                 if (
@@ -296,6 +270,10 @@ class RecommendationEngine:
                         )
             if key == "bisection" and status == "Applicable" and midpoint_evidence:
                 reason += " " + midpoint_evidence
+            if budget_only and status == "Applicable":
+                reason += (
+                    f" Supports {p['max_iterations']} requested iterations without a tolerance."
+                )
             if missing and status in ("Applicable", "Preliminary"):
                 status = "Conditional"
             rows.append(

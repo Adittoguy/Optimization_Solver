@@ -52,7 +52,7 @@ class InteractiveVisualizer(OptimizationVisualizer):
         row = rows[step - 1]
         fig = go.Figure()
         if len(self.variables) == 1:
-            keys = ("x", "x1", "x2", "mid")
+            keys = ("x", "next_x", "x1", "x2", "mid")
             pts = [float(r[k]) for r in rows for k in keys if k in r]
             endpoints = [float(r[k]) for r in rows for k in ("lower", "upper") if k in r]
             final = list(self.result.solution or ())
@@ -114,9 +114,9 @@ class InteractiveVisualizer(OptimizationVisualizer):
                 )
             if is_derivative:
                 fig.add_hline(y=0, line_dash="dash", line_color="#a0a0a0")
-                if "second_derivative" in row and step < len(rows):
+                if "second_derivative" in row and ("next_x" in row or step < len(rows)):
                     a = float(row["x"])
-                    b = float(rows[step]["x"])
+                    b = float(row["next_x"] if "next_x" in row else rows[step]["x"])
                     g = float(self._values(expr, np.array([a]))[0])
                     slope = float(
                         self._values(sp.diff(expr, self.variables[0]), np.array([a]))[0]
@@ -318,14 +318,20 @@ class InteractiveVisualizer(OptimizationVisualizer):
         pairs = []
         for i, r in enumerate(self.result.iterations, 1):
             vals = [r[k] for k in ("fx", "f1", "f2", "fm", "f_mid") if r.get(k) is not None]
-            if vals:
+            if "next_fx" in r:
+                pairs.append((i, r["next_fx"]))
+            elif vals:
                 pairs.append((i, (max if self.run.analysis.goal == "maximize" else min)(vals)))
         if not pairs:
             raise ValueError("No recorded objective values")
         return go.Figure(
             go.Scatter(x=[p[0] for p in pairs], y=[p[1] for p in pairs], mode="lines+markers")
         ).update_layout(
-            title="Best recorded sample per row",
+            title=(
+                "Objective after each recorded update"
+                if any("next_fx" in row for row in self.result.iterations)
+                else "Best recorded sample per row"
+            ),
             xaxis_title="Iteration",
             yaxis_title="Original objective",
         )

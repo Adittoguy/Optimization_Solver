@@ -69,6 +69,7 @@ class OptimizationEngine:
             for row in result.iterations:
                 for key in (
                     "fx",
+                    "next_fx",
                     "f1",
                     "f2",
                     "fm",
@@ -133,7 +134,9 @@ class OptimizationEngine:
             if "lower" in a.parameters:
                 bounds = (a.parameters["lower"], a.parameters["upper"])
             else:
-                points = [row["x"] for row in r.iterations if "x" in row]
+                points = [
+                    row[key] for row in r.iterations for key in ("x", "next_x") if key in row
+                ]
                 if r.solution:
                     points.append(r.solution[0])
                 initial = a.parameters.get("initial", 0)

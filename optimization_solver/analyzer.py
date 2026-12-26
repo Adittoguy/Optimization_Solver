@@ -19,6 +19,129 @@ ALIASES = {
 }
 
 
+# These algorithms support a finite sequence of updates without a tolerance.
+# Direct coordinate search still requires a step-size stopping criterion.
+BUDGET_METHODS = ("newton_raphson", "bisection", "secant", "golden_section", "interval_halving")
+
+
+class QuestionParameters:
+    """Shared extraction rules for analysis and method recommendation."""
+
+    WORDS = dict(
+        zip(
+            (
+                "zero",
+                "one",
+                "two",
+                "three",
+                "four",
+                "five",
+                "six",
+                "seven",
+                "eight",
+                "nine",
+                "ten",
+                "eleven",
+                "twelve",
+                "thirteen",
+                "fourteen",
+                "fifteen",
+                "sixteen",
+                "seventeen",
+                "eighteen",
+                "nineteen",
+            ),
+            range(20),
+        )
+    )
+    TENS = dict(
+        zip(
+            ("twenty", "thirty", "forty", "fifty", "sixty", "seventy", "eighty", "ninety"),
+            range(20, 100, 10),
+        )
+    )
+
+    # // Function Name : iteration_budget
+    # // Description   : Extract a numeric or spelled-out iteration count.
+    # // Input         : text
+    # // Output        : Positive integer candidate, invalid numeric candidate, or None
+    # // Author        : Aditya Bhaskar Sanap
+    # // Date          : 27/12/2026
+    @classmethod
+    def iteration_budget(cls, text):
+        words = "|".join(cls.WORDS)
+        ones = "|".join(tuple(cls.WORDS)[1:10])
+        tens = "|".join(cls.TENS)
+        token = rf"(?:{NUM}|(?:{tens})(?:[- ](?:{ones}))?|(?:{words}))"
+        patterns = (
+            rf"\b(?:max(?:imum)?[\s_]+iterations?|iteration limit|number of iterations)\s*(?:=|of|is|:)?\s*({token})(?![\w.])",
+            rf"(?<![\w.])({token})\s+iterations?\b",
+        )
+        values = []
+        for pattern in patterns:
+            for match in re.finditer(pattern, text, re.I):
+                value = match[1].lower().replace("-", " ")
+                if value in cls.WORDS:
+                    n = cls.WORDS[value]
+                elif value.split()[0] in cls.TENS:
+                    parts = value.split()
+                    n = cls.TENS[parts[0]] + (cls.WORDS[parts[1]] if len(parts) > 1 else 0)
+                else:
+                    n = float(match[1])
+                    if math.isfinite(n) and n.is_integer():
+                        n = int(n)
+                values.append(n)
+        if len(set(values)) > 1:
+            raise ValueError("Conflicting iteration counts; specify one count.")
+        return values[0] if values else None
+
+    # // Function Name : extract
+    # // Description   : Extract bounds, method controls and initial coordinates.
+    # // Input         : text
+    # // Output        : Dictionary of supplied parameters
+    # // Author        : Aditya Bhaskar Sanap
+    # // Date          : 27/12/2026
+    @classmethod
+    def extract(cls, text):
+        q = text.replace("−", "-").replace("–", "-").replace("₀", "0")
+        p = {}
+        m = re.search(r"\[\s*(" + NUM + r")\s*,\s*(" + NUM + r")\s*\]", q, re.I)
+        if m:
+            p.update(lower=float(m[1]), upper=float(m[2]))
+        for key, pattern in {
+            "tolerance": r"tolerance|precision|epsilon|ε",
+            "delta": r"step size|delta|δ",
+            "alpha": r"alpha|α",
+            "ratio": r"ratio",
+        }.items():
+            m = re.search(r"(?:" + pattern + r")\s*(?:=|of|is|:)??\s*(" + NUM + r")", q, re.I)
+            if m:
+                p[key] = float(m[1])
+        count = cls.iteration_budget(q)
+        if count is not None:
+            p["max_iterations"] = count
+        m = re.search(
+            r"(?:initial (?:guess|(?:solution )?point)|starting (?:point|at)|\bx_?0\b)"
+            r"\s*(?:=|:|of|is)?\s*(\([^)]*\)|" + NUM + r")",
+            q,
+            re.I,
+        )
+        if m:
+            raw = m[1]
+            if raw.startswith("("):
+                raw = raw[1:-1].strip()
+                # Accept the ordinary textbook scalar notation (x_0 = 0.5).
+                assigned = re.fullmatch(r"x_?0\s*=\s*(" + NUM + r")", raw, re.I)
+                if assigned:
+                    p["initial"] = float(assigned[1])
+                else:
+                    values = tuple(float(v.strip()) for v in raw.split(","))
+                    p["initial"] = values[0] if len(values) == 1 else values
+            else:
+                p["initial"] = float(raw)
+        return p
+
+
 @dataclass
 class AnalysisResult:
     """Structured request; ready is false whenever clarification is required."""
@@ -111,7 +234,10 @@ class MethodSelector:
         if n != 1 and method not in direct:
             result.missing.append("Select a multivariable method.")
         required = ["lower", "upper"] if method in bounded else ["initial"]
-        required += ["delta"] if method in bracket else ["tolerance"]
+        budget_only = (
+            method in BUDGET_METHODS and "max_iterations" in p and "tolerance" not in p
+        )
+        required += ["delta"] if method in bracket else ([] if budget_only else ["tolerance"])
         if method in direct:
             required += ["alpha", "delta"]
         for key in required:
@@ -162,6 +288,9 @@ class MethodSelector:
         if extra:
             result.warnings.append("Unused parameters: " + ", ".join(sorted(extra)))
         result.parameters = {k: v for k, v in p.items() if k in allowed}
+        if budget_only:
+            # None means "no tolerance supplied"; no arbitrary convergence threshold.
+            result.parameters["tolerance"] = None
         if method in bounded:
             result.warnings.append(
                 "Local search; interval interior validity and unimodality are not proven."
@@ -194,10 +323,18 @@ class OptimizationAnalyzer:
             .replace("π", "pi")
             .replace("^", "**")
         )
+        # "Maximum iterations" is a stopping control, not maximization.
+        intent = re.search(
+            r"\b(?:maximi[sz]\w*|minimi[sz]\w*|"
+            r"maximum(?!\s+(?:number\s+of\s+)?iterations?\b)|"
+            r"minimum(?!\s+(?:number\s+of\s+)?iterations?\b))\b",
+            q,
+            re.I,
+        )
         goal = (
-            "maximize"
-            if re.search(r"\bmaximi[sz]|\bmaximum\b", q, re.I)
-            else "minimize" if re.search(r"\bminimi[sz]|\bminimum\b", q, re.I) else "unknown"
+            ("maximize" if intent[0].lower().startswith("max") else "minimize")
+            if intent
+            else "unknown"
         )
         start = re.search(
             r"\b(?:minimi[sz]e|maximi[sz]e)\s+(?:the\s+)?(?:function\s+)?", q, re.I
@@ -210,7 +347,7 @@ class OptimizationAnalyzer:
         tail = q[(eq or start).end() :]
         source = (
             re.split(
-                r"\s+(?:over|on|in the interval|using|with|subject to|such that|where|from|starting|initial|find|without|for)\b|[,;\n]",
+                r"\s+(?:over|on|in the interval|using|with|subject to|such that|where|from|starting|initial|find|without|for|performing|after)\b|[,;\n]",
                 tail,
                 maxsplit=1,
                 flags=re.I,
@@ -225,34 +362,7 @@ class OptimizationAnalyzer:
         variables = tuple(sorted(s.name for s in expr.free_symbols))
         if not variables:
             raise ValueError("Objective must contain a variable.")
-        p = {}
-        m = re.search(r"\[\s*(" + NUM + r")\s*,\s*(" + NUM + r")\s*\]", q, re.I)
-        if m:
-            p.update(lower=float(m[1]), upper=float(m[2]))
-        for key, pattern in {
-            "tolerance": r"tolerance|precision|epsilon|ε",
-            "delta": r"step size|delta|δ",
-            "alpha": r"alpha|α",
-            "ratio": r"ratio",
-            "max_iterations": r"max(?:imum)? iterations",
-        }.items():
-            m = re.search(r"(?:" + pattern + r")\s*(?:=|of|is|:)??\s*(" + NUM + r")", q, re.I)
-            if m:
-                v = float(m[1])
-                p[key] = int(v) if key == "max_iterations" and v.is_integer() else v
-        m = re.search(
-            r"(?:initial (?:guess|point)|starting (?:point|at)|x_?0)\s*(?:=|:|of)?\s*(\([^)]*\)|"
-            + NUM
-            + r")",
-            q,
-            re.I,
-        )
-        if m:
-            p["initial"] = (
-                tuple(float(v.strip()) for v in m[1][1:-1].split(","))
-                if m[1].startswith("(")
-                else float(m[1])
-            )
+        p = QuestionParameters.extract(q)
         methods = [k for k, v in ALIASES.items() if re.search(r"\b(?:" + v + r")\b", q, re.I)]
         r = AnalysisResult(source, goal, variables, None, p)
         if goal == "unknown":

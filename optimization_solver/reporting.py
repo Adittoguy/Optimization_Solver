@@ -11,6 +11,8 @@ LABELS = {
     "iteration": "Iteration",
     "x": "x",
     "fx": "f(x)",
+    "next_x": "Updated x",
+    "next_fx": "f(updated x)",
     "trend": "Trend",
     "step": "Step",
     "lower": "Lower bound",

@@ -3,6 +3,7 @@
 from dataclasses import dataclass
 import json
 import os
+import re
 import socket
 import ssl
 from http.client import HTTPException
@@ -10,6 +11,8 @@ from time import monotonic
 from urllib.request import Request, urlopen
 from urllib.error import HTTPError, URLError
 from urllib.parse import urlsplit
+
+from .analyzer import BUDGET_METHODS, OptimizationAnalyzer, QuestionParameters
 
 
 class InterpretationError(ValueError):
@@ -49,8 +52,11 @@ class QuestionAssistant:
 
     FORMATS = {
         2: "Minimize/Maximize f(x) = expression over [a,b] with tolerance t; "
-        "or with initial point (coordinates) and tolerance t. Include supplied "
-        "alpha, delta, ratio, maximum iterations, explicit derivative-free requirements and explicitly requested method. "
+        "or with initial point (coordinates) and tolerance t. If the problem specifies N iterations "
+        "instead of a tolerance, write 'for N iterations' using digits (e.g. 'for 3 iterations'). "
+        "Do not invent or mark a tolerance as missing in this case. Preserve supplied tolerance if present. "
+        "For a single variable, write the starting value as 'initial guess 0.5', not a named tuple. "
+        "Include supplied alpha, delta, ratio, maximum iterations, explicit derivative-free requirements and explicitly requested method. "
         "No general constraints. Use x or actual variable names.",
         3: "Minimize/Maximize f(x) = polynomial with initial point (a,b) "
         "and accuracy epsilon for N iterations. Use x1 through xn. "
@@ -279,6 +285,10 @@ class QuestionAssistant:
             raise InterpretationError(
                 "The interpreter returned an invalid response. Use manual input."
             ) from None
+        if target == 2:
+            preserved = self._preserve_iteration_controls(question, proposed, methods, missing)
+            if preserved is not None:
+                return preserved
         if missing:
             return Interpretation("", (), tuple(missing), target, question)
         return Interpretation(
@@ -286,6 +296,64 @@ class QuestionAssistant:
             tuple(dict.fromkeys(methods)),
             unit=target,
             source_question=question,
+        )
+
+    # // Function Name : _preserve_iteration_controls
+    # // Description   : Avoid dropping requested counts or inventing tolerances in AI interpretation.
+    # // Input         : source, proposed, methods, missing
+    # // Output        : Safe alternative interpretation, or None if no correction is needed
+    # // Author        : Aditya Bhaskar Sanap
+    # // Date          : 27/12/2026
+    @staticmethod
+    def _preserve_iteration_controls(source, proposed, methods, missing):
+        """Use the unchanged, locally valid source when AI loses its stopping controls."""
+        try:
+            original = QuestionParameters.extract(source)
+        except ValueError:
+            return None
+        if "max_iterations" not in original:
+            return None
+        try:
+            candidate = QuestionParameters.extract(proposed)
+        except ValueError:
+            candidate = {}
+        changed = any(
+            original.get(key) != candidate.get(key) for key in ("max_iterations", "tolerance")
+        )
+        if missing:
+            # Do not override unrelated missing inputs or invent values.
+            tolerance_only = all(
+                re.fullmatch(
+                    r"(?:missing\s+|please (?:provide|specify)\s+(?:a\s+)?)?"
+                    r"(?:convergence\s+)?(?:tolerance|accuracy|epsilon|ε)"
+                    r"(?:\s+(?:value|required|is required|is missing))?[.!]?",
+                    item.strip(),
+                    re.I,
+                )
+                for item in missing
+            )
+            if not tolerance_only or "tolerance" in original:
+                return None
+        elif not changed:
+            return None
+        try:
+            analysis = OptimizationAnalyzer().analyze(source)
+            if analysis.ready and analysis.method in BUDGET_METHODS:
+                return Interpretation(
+                    source, tuple(dict.fromkeys(methods)), unit=2, source_question=source
+                )
+        except (ValueError, TypeError):
+            pass
+        if missing:
+            return None
+        return Interpretation(
+            "",
+            (),
+            (
+                "AI did not preserve the requested iteration count or tolerance. Review the input manually.",
+            ),
+            2,
+            source,
         )
 
     # // Function Name : rank

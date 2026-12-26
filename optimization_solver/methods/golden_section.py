@@ -18,14 +18,14 @@ class GoldenSectionSearch(BaseOptimizationMethod):
     # /////////////////////////////////////////////////////////////////////////////////////////////////
     def solve(self, *, expression, lower, upper, tolerance=0.001, max_iterations=1000):
         """Minimize using relative interval-width convergence."""
-        validate(max_iterations, tolerance)
+        validate(max_iterations, *(() if tolerance is None else (tolerance,)))
         interval(lower, upper)
         _, _, _, f = objective(expression)
         r = OptimizationResult("golden_section")
         a, b = lower, upper
         width = b - a
         for i in range(max_iterations):
-            if (b - a) / width <= tolerance:
+            if tolerance is not None and (b - a) / width <= tolerance:
                 break
             old = (a, b)
             record = dict(iteration=i + 1, lower=a, upper=b)
@@ -45,12 +45,17 @@ class GoldenSectionSearch(BaseOptimizationMethod):
             r.iterations.append(record)
             if old == (a, b):
                 break
-        ok = (b - a) / width <= tolerance
+        ok = tolerance is not None and (b - a) / width <= tolerance
+        message = (
+            f"Completed {max_iterations} requested interval reductions. No tolerance was specified."
+            if tolerance is None and len(r.iterations) == max_iterations
+            else "Tolerance reached." if ok else "Iteration or resolution limit."
+        )
         return finish(
             r,
             f,
             (a + (b - a) / 2,),
             ok,
-            "Tolerance reached." if ok else "Iteration or resolution limit.",
+            message,
             (a, b),
         )

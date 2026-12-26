@@ -120,6 +120,7 @@ def render_problem_summary(st, analysis, digits=6):
         + ")="
         + sp.latex(parser.parse(a.expression))
     )
+    fixed_count = a.parameters.get("tolerance", True) is None
     labels = {
         "lower": "Lower bound",
         "upper": "Upper bound",
@@ -127,7 +128,7 @@ def render_problem_summary(st, analysis, digits=6):
         "initial": "Initial point",
         "alpha": "Initial step size",
         "delta": "Step increment / reduction",
-        "max_iterations": "Maximum iterations",
+        "max_iterations": "Requested iterations" if fixed_count else "Maximum iterations",
         "ratio": "Expansion ratio",
     }
     methods = {
@@ -149,7 +150,11 @@ def render_problem_summary(st, analysis, digits=6):
     rows.extend(
         {
             "Parameter": labels.get(k, k.replace("_", " ").capitalize()),
-            "Value": format_value(v, digits),
+            "Value": (
+                "Not supplied (fixed iteration count)"
+                if k == "tolerance" and fixed_count
+                else format_value(v, digits)
+            ),
         }
         for k, v in a.parameters.items()
     )
@@ -464,7 +469,16 @@ def render_solver(st):
     if curve is not None:
         st.caption("Estimated point on objective curve (x, f(x)): " + curve)
     cols[2].metric("Iterations", iteration_count(r))
-    (st.success if r.converged else st.warning)(r.message)
+    if r.converged:
+        st.success(r.message)
+    elif (
+        a.parameters.get("tolerance", True) is None
+        and len(r.iterations) == a.parameters.get("max_iterations")
+        and r.message.startswith("Completed")
+    ):
+        st.info(r.message)
+    else:
+        st.warning(r.message)
     if r.bracket is not None:
         st.write("Final bracket: " + format_value(r.bracket, digits))
     st.caption("Convergence does not guarantee global optimality.")
