@@ -4,7 +4,9 @@ from dataclasses import dataclass
 from time import perf_counter
 from .number_formatter import format_value, iteration_count
 from .engine import OptimizationEngine, EngineResult
-from .recommendation import RecommendationEngine
+from .recommendation import RecommendationEngine, MethodIntent
+from .stopping import StoppingCriteria
+import re
 from .analyzer import OptimizationAnalyzer
 
 
@@ -16,6 +18,7 @@ class ComparisonRun:
     result: EngineResult | None
     elapsed_ms: float
     error: str = ""
+    criterion: str = ""
 
 
 class MethodComparison:
@@ -27,17 +30,31 @@ class MethodComparison:
     # // Output        : tuple of ComparisonRun
     # // Author        : Aditya Bhaskar Sanap
     # // Date          : 02/12/2026
-    def compare(self, question, methods):
+    def compare(self, question, methods, *, original_question=None):
         """Run eligible methods; never mix preliminary brackets with final solvers."""
-        rows = {r.method: r for r in RecommendationEngine().recommend(question)}
+        rows = {
+            r.method: r
+            for r in RecommendationEngine().recommend(
+                question, original_question=original_question
+            )
+        }
+        intent = original_question if original_question is not None else question
+        explicit = MethodIntent.requested(intent, 2)
+        local = bool(re.search(r"\blocal\s+(?:minimum|maximum|optimum)\b", intent, re.I))
         methods = tuple(dict.fromkeys(methods))
         if not methods:
             raise ValueError("Select at least one method.")
         for key in methods:
-            if key not in rows or rows[key].status not in (
-                "Applicable",
-                "Recommended",
-                "Preliminary",
+            row = rows.get(key)
+            if (
+                row is None
+                or row.status == "Not applicable"
+                or row.missing
+                or (
+                    row.reason.lower().startswith(("not unimodal", "unimodality fails"))
+                    and not local
+                    and key != explicit
+                )
             ):
                 raise ValueError("Method not ready: " + key)
         if len(methods) > 1 and any(rows[k].preliminary for k in methods):
@@ -46,8 +63,16 @@ class MethodComparison:
         for key in methods:
             start = perf_counter()
             try:
+                analysis = OptimizationAnalyzer().analyze(
+                    question, method_override=key, _rank=False
+                )
+                criterion = StoppingCriteria.scalar(key, analysis.parameters)
                 run = OptimizationEngine().solve(question, method_override=key)
-                output.append(ComparisonRun(key, run, (perf_counter() - start) * 1000))
+                output.append(
+                    ComparisonRun(
+                        key, run, (perf_counter() - start) * 1000, criterion=criterion
+                    )
+                )
             except Exception as exc:
                 output.append(
                     ComparisonRun(key, None, (perf_counter() - start) * 1000, str(exc))
@@ -66,6 +91,7 @@ class MethodComparison:
             r.result
             for r in runs
             if r.result
+            and r.method not in ("fixed_bracketing", "variable_bracketing")
             and r.result.result.converged
             and r.result.result.objective_value is not None
         ]
@@ -83,6 +109,12 @@ class MethodComparison:
                     "Point": format_value(r.solution) if r and r.solution is not None else "—",
                     "Objective Value": r.objective_value if r else None,
                     "Iterations": iteration_count(r) if r else None,
+                    "Stopping criterion": item.criterion
+                    or (
+                        StoppingCriteria.scalar(item.method, item.result.analysis.parameters)
+                        if item.result
+                        else "Not executed"
+                    ),
                     "Time (ms)": round(item.elapsed_ms, 3),
                     "Gap to best observed": (
                         abs(r.objective_value - best)
@@ -93,7 +125,16 @@ class MethodComparison:
                         else None
                     ),
                     "Status": (
-                        ("Converged" if r.converged else "Not converged")
+                        (
+                            "Bracket found"
+                            if r.bracket is not None
+                            and item.method in ("fixed_bracketing", "variable_bracketing")
+                            else (
+                                "Requested count completed"
+                                if r.message.startswith("Completed") and not r.converged
+                                else "Converged" if r.converged else "Not converged"
+                            )
+                        )
                         if r
                         else "Error: " + item.error
                     ),

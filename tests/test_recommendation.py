@@ -18,7 +18,7 @@ class RecommendationTests(unittest.TestCase):
         cases = [
             (
                 "Minimize x**2 + 54/x over [2,5] tolerance 0.01",
-                "bisection",
+                "golden_section",
                 "newton_raphson",
                 "Not applicable",
             ),

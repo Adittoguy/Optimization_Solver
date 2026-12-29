@@ -2,6 +2,7 @@
 
 import math
 import sympy as sp
+from mpmath.libmp.libhyper import NoConvergence
 from ..expression_parser import ExpressionParser
 
 
@@ -92,11 +93,16 @@ class GradientProblem:
         if float(poly.LC()) < 0:
             raise ValueError("Objective is unbounded below along the positive ray.")
         derivative = sp.Poly(first, self.alpha)
-        roots = (
-            sp.solve(first, self.alpha)
-            if derivative.degree() <= 2
-            else derivative.nroots(maxsteps=200)
-        )
+        try:
+            roots = (
+                sp.solve(first, self.alpha)
+                if derivative.degree() <= 2
+                else derivative.nroots(maxsteps=200)
+            )
+        except NoConvergence as exc:
+            raise ValueError(
+                "Analytical line-search roots could not be resolved numerically."
+            ) from exc
         candidates = []
         for root in roots:
             z = complex(root.evalf())
@@ -147,21 +153,29 @@ class GradientProblem:
     # // Date          : 05/12/2026
     def steepest(self, point, epsilon=0.09, max_iterations=100):
         """Execute textbook steps 1–6; return every update and explicit stop status."""
-        if not math.isfinite(epsilon) or epsilon <= 0 or not 1 <= max_iterations <= 100:
+        if (
+            epsilon is not None and (not math.isfinite(epsilon) or epsilon <= 0)
+        ) or not 1 <= max_iterations <= 100:
             raise ValueError("Positive accuracy and 1–100 iterations required.")
         x = self.vector(point)
         rows = []
         for k in range(max_iterations + 1):
             c = self.gradient.subs(dict(zip(self.variables, x)))
             norm = math.sqrt(float(c.dot(c)))
-            if norm <= epsilon:
+            if norm == 0 if epsilon is None else norm <= epsilon:
                 return dict(
                     rows=rows,
                     point=x,
                     value=self.value(x),
                     norm=norm,
                     converged=True,
-                    message=self.stationary_message(x),
+                    message=(
+                        self.stationary_message(x).replace(
+                            "Gradient accuracy satisfied", "Exact stationarity reached"
+                        )
+                        if epsilon is None
+                        else self.stationary_message(x)
+                    ),
                 )
             if k == max_iterations:
                 break
@@ -188,7 +202,11 @@ class GradientProblem:
             value=self.value(x),
             norm=norm,
             converged=False,
-            message="Iteration limit reached.",
+            message=(
+                f"Completed {max_iterations} requested updates. No tolerance was specified."
+                if epsilon is None
+                else "Iteration limit reached."
+            ),
         )
 
     # // Function Name : conjugate
@@ -199,7 +217,9 @@ class GradientProblem:
     # // Date          : 05/12/2026
     def conjugate(self, point, epsilon=0.09, max_iterations=100):
         """Execute Chapter 3 Fletcher–Reeves steps 1–8 without silent restarts."""
-        if not math.isfinite(epsilon) or epsilon <= 0 or not 1 <= max_iterations <= 100:
+        if (
+            epsilon is not None and (not math.isfinite(epsilon) or epsilon <= 0)
+        ) or not 1 <= max_iterations <= 100:
             raise ValueError("Positive accuracy and 1–100 iterations required.")
         x = self.vector(point)
         rows = []
@@ -208,12 +228,32 @@ class GradientProblem:
             c = self.gradient.subs(dict(zip(self.variables, x)))
             norm = math.sqrt(float(c.dot(c)))
             result = dict(
-                rows=rows, point=x, value=self.value(x), norm=norm, converged=norm <= epsilon
+                rows=rows,
+                point=x,
+                value=self.value(x),
+                norm=norm,
+                converged=(norm == 0 if epsilon is None else norm <= epsilon),
             )
-            if norm <= epsilon:
-                return dict(result, message=self.stationary_message(x))
+            if norm == 0 if epsilon is None else norm <= epsilon:
+                return dict(
+                    result,
+                    message=(
+                        self.stationary_message(x).replace(
+                            "Gradient accuracy satisfied", "Exact stationarity reached"
+                        )
+                        if epsilon is None
+                        else self.stationary_message(x)
+                    ),
+                )
             if k == max_iterations:
-                return dict(result, message="Iteration limit reached.")
+                return dict(
+                    result,
+                    message=(
+                        f"Completed {max_iterations} requested updates. No tolerance was specified."
+                        if epsilon is None
+                        else "Iteration limit reached."
+                    ),
+                )
             beta = sp.S.Zero if k == 0 else c.dot(c) / previous_c.dot(previous_c)
             d = -c if k == 0 else -c + beta * previous_d
             try:

@@ -6,7 +6,7 @@ import matplotlib
 
 matplotlib.use("Agg")
 from optimization_solver.engine import OptimizationEngine
-from optimization_solver.analyzer import OptimizationAnalyzer
+from optimization_solver.analyzer import OptimizationAnalyzer, QuestionParameters
 from optimization_solver.reporting import IterationReporter
 from optimization_solver.expression_parser import ExpressionParser
 import sympy as sp
@@ -291,12 +291,13 @@ def render_solver(st):
         try:
             from optimization_solver.function_analyzer import FunctionAnalyzer
 
-            request = OptimizationAnalyzer().analyze(question)
+            request = OptimizationAnalyzer().analyze(question, _rank=False)
             if request.constraints:
                 raise ValueError("General constraints are not supported.")
+            supplied = QuestionParameters.extract(question)
             bounds = (
-                (request.parameters["lower"], request.parameters["upper"])
-                if all(k in request.parameters for k in ("lower", "upper"))
+                (supplied["lower"], supplied["upper"])
+                if all(k in supplied for k in ("lower", "upper"))
                 else None
             )
             profile = FunctionAnalyzer().analyze(request.expression, request.goal, bounds)
@@ -317,17 +318,14 @@ def render_solver(st):
             st, profile, saved_bounds[0] if saved_bounds else None, precision
         )
         from optimization_solver.recommendation import MethodIntent, RecommendationEngine
+        from optimization_solver.stopping import StoppingCriteria
 
         try:
             recommender = RecommendationEngine()
             eligible_rows = recommender.ranked(question, original_question=original_question)
-            requested = OptimizationAnalyzer().analyze(question)
-            explicit = (
-                MethodIntent.requested(original_question, 2)
-                if original_question is not None and original_question != question
-                else (
-                    requested.method if requested.reason == "Explicit method request." else None
-                )
+            requested = OptimizationAnalyzer().analyze(question, _rank=False)
+            explicit = MethodIntent.requested(
+                original_question if original_question is not None else question, 2
             )
             ranked = tuple(row.method for row in eligible_rows)
             by_id = {row.method: row for row in eligible_rows}
@@ -338,6 +336,12 @@ def render_solver(st):
                         "Method": by_id[m].name,
                         "Status": by_id[m].status,
                         "Reason": recommender.compact_reason(by_id[m]),
+                        "Stopping criterion": StoppingCriteria.scalar(
+                            m,
+                            OptimizationAnalyzer()
+                            .analyze(question, method_override=m, _rank=False)
+                            .parameters,
+                        ),
                     }
                     for m in ranked
                 ],
@@ -368,10 +372,16 @@ def render_solver(st):
                 if st.button("Compare selected methods", disabled=len(chosen) < 2):
                     from optimization_solver.comparison import MethodComparison
 
-                    st.session_state.comparison = (
-                        question,
-                        MethodComparison().compare(question, chosen),
-                    )
+                    try:
+                        st.session_state.comparison = (
+                            question,
+                            MethodComparison().compare(
+                                question, chosen, original_question=original_question
+                            ),
+                        )
+                    except ValueError as exc:
+                        st.session_state.pop("comparison", None)
+                        st.warning(str(exc))
                 if st.session_state.get("comparison", (None,))[0] == question:
                     from optimization_solver.comparison import MethodComparison
 
@@ -383,7 +393,7 @@ def render_solver(st):
                         height=35 * (len(runs) + 1) + 3,
                     )
                     st.caption(
-                        "Time includes parsing and solver execution; outer iterations and stopping criteria differ. Gap is relative to best observed converged result, not exact error."
+                        "Time includes parsing and solver execution. Compare stopping criteria and objective accuracy, not iteration counts alone. Gap is relative to best observed converged result, not exact error."
                     )
                     import plotly.graph_objects as go
 

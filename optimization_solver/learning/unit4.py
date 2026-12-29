@@ -224,14 +224,20 @@ class UnitFourLab:
             goal, obj, cons = WorkspaceUI.equation_fields(st, goal, obj, cons, "u4_" + example)
             question = WorkspaceUI.question(goal, obj, cons)
         try:
-            p = ConstrainedProblem.from_question(question)
+            mathematical, _ = MethodIntent.strip_instruction(question, 4)
+            p = ConstrainedProblem.from_question(mathematical)
+            intent = original_question if original_question is not None else question
             available = [
                 row
-                for row in LPIntegration.recommendations(p)
-                if row["Applicability"] in ("Recommended", "Applicable")
+                for row in LPIntegration.recommendations(p, unit=4, original_question=intent)
+                if row["Applicability"] in ("Recommended", "Applicable", "Conditional")
             ]
-            explicit = MethodIntent.requested(original_question, 4)
+            explicit = MethodIntent.requested(intent, 4)
             ranked = WorkspaceUI.recommendations(st, available, (explicit,) if explicit else ())
+            if explicit and explicit not in ranked:
+                st.warning("Requested method is not eligible for these constraints.")
+            if not ranked:
+                return
         except (ValueError, ArithmeticError) as exc:
             st.info(str(exc))
             return

@@ -285,6 +285,16 @@ class QuestionAssistant:
             raise InterpretationError(
                 "The interpreter returned an invalid response. Use manual input."
             ) from None
+        if target in (2, 3, 4, 5) and not missing:
+            # A locally complete mathematical request is authoritative over an AI rewrite.
+            # Word problems still use the proposed model and require user confirmation.
+            if self._locally_complete(question, target):
+                return Interpretation(
+                    question.strip(),
+                    tuple(dict.fromkeys(methods)),
+                    unit=target,
+                    source_question=question,
+                )
         if target == 2:
             preserved = self._preserve_iteration_controls(question, proposed, methods, missing)
             if preserved is not None:
@@ -297,6 +307,32 @@ class QuestionAssistant:
             unit=target,
             source_question=question,
         )
+
+    # // Function Name : _locally_complete
+    # // Description   : Prefer a valid original equation model over an AI rewrite.
+    # // Author        : Aditya Bhaskar Sanap
+    @staticmethod
+    def _locally_complete(question, unit):
+        try:
+            if unit == 2:
+                return OptimizationAnalyzer().analyze(question).ready
+            if unit == 3:
+                from .learning.gradient_solver import GradientSolver
+
+                GradientSolver().parse(question)
+            elif unit == 4:
+                from .constrained import ConstrainedProblem
+                from .method_intent import MethodIntent
+
+                source, _ = MethodIntent.strip_instruction(question, 4)
+                ConstrainedProblem.from_question(source, "x1,x2")
+            elif unit == 5:
+                from .lp_integration import LPIntegration
+
+                LPIntegration.from_question(question)
+            return True
+        except (ValueError, TypeError, ArithmeticError, NotImplementedError):
+            return False
 
     # // Function Name : _preserve_iteration_controls
     # // Description   : Avoid dropping requested counts or inventing tolerances in AI interpretation.

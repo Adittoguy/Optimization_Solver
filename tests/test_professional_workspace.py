@@ -330,7 +330,7 @@ class ProfessionalUIIntegrationTests(unittest.TestCase):
             app.button(key="u2_solve").click().run()
             self.assertFalse(app.exception)
             result = app.session_state["completed"][2][0]
-            self.assertEqual(result.analysis.method, "bisection")
+            self.assertEqual(result.analysis.method, "golden_section")
             self.assertAlmostEqual(result.result.objective_value, 27, places=3)
             self.assertEqual(provider.call_count, 1)
 

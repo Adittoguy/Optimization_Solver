@@ -1,50 +1,16 @@
 """Rule-based recommendations for the existing solver capabilities."""
 
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 import math
 import re
+import sympy as sp
+from sympy.calculus.util import continuous_domain
 from .expression_parser import ExpressionParser
 from .analyzer import ALIASES, BUDGET_METHODS, OptimizationAnalyzer, QuestionParameters
 from .function_analyzer import FunctionAnalyzer
 
 
-class MethodIntent:
-    """Recognize explicit method instructions separately from model suggestions."""
-
-    ALIASES = {
-        2: ALIASES,
-        3: {
-            "Steepest Descent Method": r"steepest descent(?: method)?",
-            "Conjugate Gradient Method": r"conjugate gradient(?: method)?",
-        },
-        4: {
-            "Graphical optimization": r"graphical(?: optimization| method)?",
-            "Simplex": r"simplex(?: method)?",
-        },
-        5: {
-            "Graphical optimization": r"graphical(?: optimization| method)?",
-            "Simplex": r"simplex(?: method)?",
-        },
-    }
-
-    # // Function Name : requested
-    # // Description   : Detect one explicitly requested method in the original question.
-    # // Input         : cls, question, unit
-    # // Output        : Method identifier or None
-    # // Author        : Aditya Bhaskar Sanap
-    # // Date          : 26/12/2026
-    @classmethod
-    def requested(cls, question, unit):
-        text = (question or "").replace("–", "-").replace("−", "-")
-        hits = []
-        for method, alias in cls.ALIASES.get(unit, {}).items():
-            pattern = (
-                r"(?<!without )(?<!not )\b(?:using|use|apply|by|via|with)\s+"
-                r"(?:the\s+)?(?:" + alias + r")\b"
-            )
-            if re.search(pattern, text, re.I):
-                hits.append(method)
-        return hits[0] if len(hits) == 1 else None
+from .method_intent import MethodIntent
 
 
 @dataclass(frozen=True)
@@ -80,9 +46,9 @@ class RecommendationEngine:
     # // Output        : tuple of MethodRecommendation
     # // Author        : Aditya Bhaskar Sanap
     # // Date          : 02/12/2026
-    def recommend(self, question, *, policy="reliability", original_question=None):
+    def recommend(self, question, *, policy="adaptive", original_question=None):
         """Return conservative recommendations; never discard explicit bounds."""
-        r = OptimizationAnalyzer().analyze(question)
+        r = OptimizationAnalyzer().analyze(question, _rank=False)
         q = question.replace("−", "-").replace("–", "-")
         # Reuse the same extraction rules without the selector's method-specific filtering.
         p = QuestionParameters.extract(q)
@@ -100,13 +66,21 @@ class RecommendationEngine:
         smooth = profile.differentiability == "twice differentiable"
         continuous = profile.continuity == "continuous"
         unimodal = profile.unimodality.startswith("unimodal")
-        derivative_free = bool(
-            re.search(
-                r"derivative.free|without (?:using )?derivatives",
-                q + " " + (original_question or ""),
-                re.I,
-            )
+        # A normalized proposal supplies the mathematics, not authority to choose a method.
+        intent = original_question if original_question is not None else question
+        explicit = MethodIntent.requested(intent, 2)
+        derivative_free = (
+            MethodIntent.derivative_free(intent)
+            or MethodIntent.derivative_free(q)
+            or policy == "derivative-free"
         )
+        bracket_task = MethodIntent.bracket_task(intent)
+        stated_unimodal = bool(re.search(r"\bunimodal\b", intent, re.I))
+        derivative_target = MethodIntent.derivative_target(intent)
+        derivative_residual = MethodIntent.derivative_residual(intent)
+        relative_tolerance = QuestionParameters.relative_tolerance(
+            intent
+        ) or QuestionParameters.relative_tolerance(q)
         bracket_ok = False
         if bounded and n == 1 and smooth:
             try:
@@ -116,24 +90,41 @@ class RecommendationEngine:
             except (ValueError, TypeError):
                 pass
         midpoint_evidence = ""
-        if bracket_ok and not derivative_free and "tolerance" in p:
+        secant_evidence = ""
+        endpoint_evidence = ""
+        if bracket_ok and not derivative_free:
+            # Verify the actual first candidates, not a predicted runtime or trial solve.
             try:
-                midpoint = bounds[0] + (bounds[1] - bounds[0]) / 2
-                point = {profile.variables[0]: midpoint}
-                gradient = parser.evaluate(d, point)
-                curvature = sign * parser.evaluate(
-                    parser.derivative(f, next(iter(f.free_symbols)), 2), point
-                )
-                if (
-                    p["tolerance"] > 0
-                    and abs(gradient) <= p["tolerance"]
-                    and curvature > 0
-                    and a < 0 < b
-                ):
-                    midpoint_evidence = (
-                        f"First midpoint x = {midpoint:.6g} satisfies the derivative "
-                        "tolerance and curvature test."
-                    )
+                first = parser.derivative(f, next(iter(f.free_symbols)))
+                second = parser.derivative(first, next(iter(f.free_symbols)))
+                threshold = p.get("tolerance", 0)
+                endpoint = bounds[0] if a == 0 else bounds[1] if b == 0 else None
+                candidates = {"midpoint": bounds[0] + (bounds[1] - bounds[0]) / 2}
+                if a < 0 < b:
+                    candidates["secant"] = bounds[0] - a * (bounds[1] - bounds[0]) / (b - a)
+                if endpoint is not None:
+                    candidates["endpoint"] = endpoint
+                for kind, point in candidates.items():
+                    coordinates = {profile.variables[0]: point}
+                    gradient = parser.evaluate(first, coordinates)
+                    curvature = sign * parser.evaluate(second, coordinates)
+                    if threshold >= 0 and abs(gradient) <= threshold and curvature > 0:
+                        # With fixed count, zero slope is the only early stationarity criterion.
+                        wording = (
+                            "satisfies the derivative tolerance and curvature test."
+                            if "tolerance" in p
+                            else "has zero derivative and suitable curvature."
+                        )
+                        if kind == "midpoint" and a < 0 < b:
+                            midpoint_evidence = f"First midpoint x = {point:.6g} " + wording
+                        elif kind == "secant":
+                            secant_evidence = (
+                                f"First secant estimate x = {point:.6g} " + wording
+                            )
+                        elif kind == "endpoint":
+                            endpoint_evidence = (
+                                f"Stationary endpoint x = {point:.6g} " + wording
+                            )
             except (ValueError, TypeError, ArithmeticError):
                 pass
         rows = []
@@ -198,6 +189,16 @@ class RecommendationEngine:
                     "Not applicable",
                     "The question requires a derivative-free method.",
                 )
+            elif relative_tolerance and i >= 4:
+                status, reason = (
+                    "Not applicable",
+                    "Percentage accuracy specifies relative interval-width stopping.",
+                )
+            elif derivative_residual and i not in (4, 5, 6):
+                status, reason = (
+                    "Not applicable",
+                    "The requested derivative residual is not this method's stopping test.",
+                )
             elif i < 6 and bounded and profile.continuity == "not continuous on scope":
                 status, reason = (
                     "Not applicable",
@@ -211,7 +212,11 @@ class RecommendationEngine:
                 if bounded and continuous and unimodal:
                     status, reason = (
                         "Applicable",
-                        "Continuous and unimodal on the interval; derivative-free interval reduction.",
+                        (
+                            "Continuous and unimodal on the interval; relative interval-width stopping without derivatives."
+                            if key == "golden_section"
+                            else "Continuous and unimodal on the interval; midpoint and quarter-point function comparisons."
+                        ),
                     )
                 elif profile.unimodality.startswith("not unimodal"):
                     reason = "Unimodality fails; global optimality cannot be assured."
@@ -221,6 +226,13 @@ class RecommendationEngine:
                         "Applicable",
                         "Smooth unimodal objective with a valid derivative sign bracket for the requested goal.",
                     )
+                elif (
+                    bounded
+                    and smooth
+                    and bracket_ok
+                    and profile.unimodality.startswith("not unimodal")
+                ):
+                    reason = "Not unimodal; derivative bracket can locate a local stationary candidate only."
                 elif bounded and smooth and not bracket_ok:
                     status, reason = (
                         "Not applicable",
@@ -244,8 +256,9 @@ class RecommendationEngine:
                                 "Not applicable",
                                 "Initial curvature is not positive for the transformed objective.",
                             )
-                        elif smooth:
+                        elif smooth or self._smooth_near(f, x):
                             status = "Applicable"
+                            reason = "Finite derivatives and suitable initial curvature; Newton uses the supplied local starting point."
                     except (ValueError, TypeError):
                         status, reason = (
                             "Not applicable",
@@ -262,28 +275,67 @@ class RecommendationEngine:
                         if len(x) != n:
                             raise ValueError("dimension")
                         parser.evaluate(f, dict(zip(profile.variables, x)))
-                        status = "Applicable" if continuous else "Conditional"
+                        status = "Applicable"
+                        if not continuous:
+                            reason += " Only finite sampled points are compared; continuity/global optimality is not established."
                     except (ValueError, TypeError):
                         status, reason = (
                             "Not applicable",
                             "Initial point is invalid or has the wrong dimension.",
                         )
-            if key == "bisection" and status == "Applicable" and midpoint_evidence:
-                reason += " " + midpoint_evidence
+            if key in ("bisection", "secant") and status == "Applicable":
+                evidence = endpoint_evidence or (
+                    midpoint_evidence if key == "bisection" else secant_evidence
+                )
+                if evidence:
+                    reason += " " + evidence
             if budget_only and status == "Applicable":
                 reason += (
                     f" Supports {p['max_iterations']} requested iterations without a tolerance."
                 )
+            if status != "Not applicable" and not missing:
+                checked = OptimizationAnalyzer().analyze(
+                    question, method_override=key, _rank=False
+                )
+                # Method override validates the exact numerical contract incl. dimensions/grid.
+                if not checked.ready:
+                    missing.extend(checked.missing)
             if missing and status in ("Applicable", "Preliminary"):
                 status = "Conditional"
             rows.append(
                 MethodRecommendation(key, name, status, reason, tuple(missing), preliminary)
             )
-        # Prefer robust bracketed search, then derivative-free bounded search;
-        # for unbounded local problems prefer Newton or pattern search.
-        priorities = {
-            "reliability": self.RELIABILITY_ORDER,
-            "efficiency": (
+        # Ranking is calculated from the supplied controls and actual method evidence.
+        # Legacy API policies remain available as explicitly selected alternatives.
+        if policy == "adaptive":
+            if bracket_task or explicit in ("fixed_bracketing", "variable_bracketing"):
+                if "ratio" in p or re.search(
+                    r"expanding|geometric|variable (?:search )?interval", intent, re.I
+                ):
+                    priority = ("variable_bracketing", "fixed_bracketing")
+                else:
+                    priority = ("fixed_bracketing", "variable_bracketing")
+            elif bounded:
+                if derivative_free:
+                    priority = ("golden_section", "interval_halving")
+                elif endpoint_evidence or midpoint_evidence:
+                    priority = ("bisection", "golden_section", "interval_halving", "secant")
+                elif derivative_target or (secant_evidence and not stated_unimodal):
+                    priority = (
+                        ("secant", "bisection", "golden_section", "interval_halving")
+                        if secant_evidence
+                        else ("bisection", "secant", "golden_section", "interval_halving")
+                    )
+                else:
+                    priority = ("golden_section", "bisection", "interval_halving", "secant")
+            elif n == 1:
+                priority = ("newton_raphson", "univariate_search", "hooke_jeeves")
+            else:
+                priority = ("hooke_jeeves", "univariate_search")
+        elif policy == "reliability":
+            priority = self.RELIABILITY_ORDER
+        elif policy == "efficiency":
+            priority = (
                 "newton_raphson",
                 "secant",
                 "golden_section",
@@ -291,40 +343,70 @@ class RecommendationEngine:
                 "bisection",
                 "hooke_jeeves",
                 "univariate_search",
-            ),
-            "derivative-free": (
+            )
+            if midpoint_evidence or endpoint_evidence:
+                priority = ("bisection",) + tuple(k for k in priority if k != "bisection")
+        elif policy == "derivative-free":
+            priority = (
                 "golden_section",
                 "interval_halving",
                 "hooke_jeeves",
                 "univariate_search",
-            ),
-        }
-        if policy not in priorities:
+            )
+        else:
             raise ValueError("Unknown recommendation policy.")
-        priority = priorities[policy]
-        if policy == "efficiency" and bracket_ok and "tolerance" in p:
-            try:
-                midpoint = (bounds[0] + bounds[1]) / 2
-                if abs(parser.evaluate(d, {profile.variables[0]: midpoint})) <= p["tolerance"]:
-                    priority = ("bisection",) + tuple(k for k in priority if k != "bisection")
-            except (ValueError, TypeError):
-                pass
-        for key in priority:
-            for i, row in enumerate(rows):
-                if row.method == key and row.status == "Applicable" and not row.preliminary:
-                    rows[i] = MethodRecommendation(
-                        row.method,
-                        row.name,
-                        "Recommended",
-                        row.reason
-                        + " Preferred by the "
-                        + policy
-                        + " policy; not a measured speed ranking.",
-                        row.missing,
-                        row.preliminary,
-                    )
-                    return tuple(rows)
+
+        if explicit:
+            priority = (explicit,) + tuple(k for k in priority if k != explicit)
+        order = tuple(dict.fromkeys(priority + self.RELIABILITY_ORDER))
+        rows.sort(key=lambda row: order.index(row.method))
+        # Mark a recommendation only when prerequisites are established.
+        for index, row in enumerate(rows):
+            if row.missing or row.status not in ("Applicable", "Preliminary"):
+                continue
+            if row.preliminary != bool(
+                bracket_task or explicit in ("fixed_bracketing", "variable_bracketing")
+            ):
+                continue
+            reason = row.reason
+            if row.method == explicit:
+                reason += " Explicitly requested and validated."
+            elif row.method == "golden_section" and policy == "adaptive":
+                reason += " A bounded unimodal search fits interval reduction; no derivative data is required."
+            elif row.method == "fixed_bracketing":
+                reason += " A uniform increment fits the requested bracketing task."
+            elif row.method == "variable_bracketing":
+                reason += " Expanding increments fit the requested bracketing task."
+            elif row.method == "hooke_jeeves":
+                reason += (
+                    " Pattern extrapolation is useful for multivariable coordinate exploration."
+                )
+            elif row.method == "univariate_search":
+                reason += " A simple coordinate sweep fits the supplied search controls."
+            rows[index] = replace(row, status="Recommended", reason=reason)
+            break
         return tuple(rows)
+
+    # // Function Name : _smooth_near
+    # // Description   : Verify local derivative continuity at a scalar starting point.
+    # // Author        : Aditya Bhaskar Sanap
+    @staticmethod
+    def _smooth_near(expression, start):
+        symbol = next(iter(expression.free_symbols))
+        d1 = sp.diff(expression, symbol)
+        d2 = sp.diff(d1, symbol)
+        if expression.has(sp.Abs) or any(
+            d.has(sp.sign, sp.DiracDelta, sp.Piecewise, sp.Derivative) for d in (d1, d2)
+        ):
+            return False
+        try:
+            point = sp.Rational(str(start))
+            return all(
+                continuous_domain(d, symbol, sp.S.Reals).interior.contains(point) is sp.S.true
+                for d in (expression, d1, d2)
+            )
+        except (NotImplementedError, ValueError, TypeError):
+            return False
 
     # // Function Name : ranked
     # // Description   : Return a deterministic top three of locally executable methods.
@@ -335,30 +417,30 @@ class RecommendationEngine:
     def ranked(self, question, *, original_question=None, limit=3):
         """Rank mathematical eligibility, not the order supplied by an LLM."""
         rows = self.recommend(question, original_question=original_question)
-        requested = OptimizationAnalyzer().analyze(question)
-        if original_question is not None and original_question != question:
-            explicit = MethodIntent.requested(original_question, 2)
-        else:
-            explicit = (
-                requested.method if requested.reason == "Explicit method request." else None
-            )
+        intent = original_question if original_question is not None else question
+        explicit = MethodIntent.requested(intent, 2)
+        bracket_task = MethodIntent.bracket_task(intent) or explicit in (
+            "fixed_bracketing",
+            "variable_bracketing",
+        )
+        local_task = bool(re.search(r"\blocal\s+(?:minimum|maximum|optimum)\b", intent, re.I))
         eligible = [
             row
             for row in rows
             if row.status in ("Recommended", "Applicable", "Preliminary", "Conditional")
             and not row.missing
-            and (not row.preliminary or row.method == explicit)
-            and OptimizationAnalyzer().analyze(question, method_override=row.method).ready
-        ]
-        status_order = {"Recommended": 0, "Applicable": 1, "Preliminary": 2, "Conditional": 3}
-        eligible.sort(
-            key=lambda row: (
-                row.method != explicit,
-                status_order[row.status],
-                self.RELIABILITY_ORDER.index(row.method),
+            and row.preliminary == bracket_task
+            and (
+                row.method == explicit
+                or local_task
+                or not row.reason.lower().startswith(("not unimodal", "unimodality fails"))
             )
-        )
-        return tuple(eligible[:limit])
+        ]
+        # Explicitly requested *eligible* method wins, then verified applicability,
+        # then the problem-specific order calculated above. Conditional remains honest.
+        status_order = {"Recommended": 0, "Applicable": 1, "Preliminary": 2, "Conditional": 3}
+        eligible.sort(key=lambda row: (row.method != explicit, status_order[row.status]))
+        return tuple(eligible[: max(0, min(limit, 3))])
 
     # // Function Name : compact_reason
     # // Description   : Shorten known recommendation messages for display.
@@ -422,7 +504,9 @@ class RecommendationEngine:
             subset=["Status"],
         )
         st.dataframe(styled, hide_index=True, width="stretch", height=35 * (len(frame) + 1) + 3)
-        st.caption("Policy-based recommendation; actual performance is measured separately.")
+        st.caption(
+            "Suitability-based recommendation; actual performance is measured separately."
+        )
         with st.expander("Detailed reasoning"):
             for row in rows:
                 st.markdown("**" + row.name + "** — " + row.reason)

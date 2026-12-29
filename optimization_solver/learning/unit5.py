@@ -150,18 +150,14 @@ class UnitFiveLab:
             )
             model = LPIntegration.from_question(question)
             goal, c = model.goal, model.c
-            rows = [
-                {"Method": "Simplex", "Reason": "Linear model with nonnegative variables."},
-            ]
-            if len(c) == 2:
-                rows.append(
-                    {
-                        "Method": "Graphical optimization",
-                        "Reason": "Two-variable linear model; compare feasible corners.",
-                    }
-                )
-            explicit = MethodIntent.requested(original_question, 5)
+            intent = original_question if original_question is not None else question
+            rows = LPIntegration.recommendations(model, unit=5, original_question=intent)
+            explicit = MethodIntent.requested(intent, 5)
             ranked = WorkspaceUI.recommendations(st, rows, (explicit,) if explicit else ())
+            if explicit and explicit not in ranked:
+                st.warning("Requested method is not eligible for this linear model.")
+            if not ranked:
+                return
             method = st.selectbox("Method to solve", ranked, key="u5_method_" + repr(ranked))
             signature = (question, method, example)
             solver = SimplexSolver()

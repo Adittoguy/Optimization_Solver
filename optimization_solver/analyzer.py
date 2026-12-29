@@ -4,21 +4,9 @@ from dataclasses import dataclass, field
 import re
 import math
 from .expression_parser import ExpressionParser
+from .method_intent import ALIASES, MethodIntent
 
 NUM = r"[+-]?(?:\d+(?:\.\d*)?|\.\d+)(?:e[+-]?\d+)?"
-ALIASES = {
-    "fixed_bracketing": r"fixed(?: search)? interval|fixed bracketing",
-    "variable_bracketing": r"variable(?: search)? interval|variable bracketing",
-    "golden_section": r"golden section(?: search)?",
-    "interval_halving": r"interval halving",
-    "newton_raphson": r"newton[ -]raphson",
-    "bisection": r"bisection",
-    "secant": r"secant",
-    "univariate_search": r"univariate search",
-    "hooke_jeeves": r"hooke[ -]jeeves",
-}
-
-
 # These algorithms support a finite sequence of updates without a tolerance.
 # Direct coordinate search still requires a step-size stopping criterion.
 BUDGET_METHODS = ("newton_raphson", "bisection", "secant", "golden_section", "interval_halving")
@@ -95,6 +83,21 @@ class QuestionParameters:
             raise ValueError("Conflicting iteration counts; specify one count.")
         return values[0] if values else None
 
+    # // Function Name : relative_tolerance
+    # // Description   : Identify percentage accuracy, a relative interval-width control.
+    # // Author        : Aditya Bhaskar Sanap
+    @staticmethod
+    def relative_tolerance(text):
+        return bool(
+            re.search(
+                r"(?:tolerance|precision|accuracy|epsilon|ε)\s*(?:=|of|is|:)?\s*"
+                + NUM
+                + r"\s*%",
+                text,
+                re.I,
+            )
+        )
+
     # // Function Name : extract
     # // Description   : Extract bounds, method controls and initial coordinates.
     # // Input         : text
@@ -105,18 +108,33 @@ class QuestionParameters:
     def extract(cls, text):
         q = text.replace("−", "-").replace("–", "-").replace("₀", "0")
         p = {}
-        m = re.search(r"\[\s*(" + NUM + r")\s*,\s*(" + NUM + r")\s*\]", q, re.I)
-        if m:
-            p.update(lower=float(m[1]), upper=float(m[2]))
+        interval_patterns = (
+            rf"\[\s*({NUM})\s*,\s*({NUM})\s*\]",
+            rf"(?:interval|over)\s*(?:=|of|is|:)?\s*\(\s*({NUM})\s*,\s*({NUM})\s*\)",
+            rf"\bbetween\s+({NUM})\s+and\s+({NUM})\b",
+        )
+        intervals = {
+            (float(m[1]), float(m[2]))
+            for pattern in interval_patterns
+            for m in re.finditer(pattern, q, re.I)
+        }
+        if len(intervals) > 1:
+            raise ValueError("Conflicting search intervals; specify one interval.")
+        if intervals:
+            p["lower"], p["upper"] = intervals.pop()
+            if not all(math.isfinite(p[k]) for k in ("lower", "upper")):
+                raise ValueError("Search bounds must be finite.")
         for key, pattern in {
-            "tolerance": r"tolerance|precision|epsilon|ε",
-            "delta": r"step size|delta|δ",
+            "tolerance": r"tolerance|precision|accuracy|epsilon|ε",
+            "delta": r"step (?:size )?(?:increment|reduction)|step size|delta|δ",
             "alpha": r"alpha|α",
             "ratio": r"ratio",
         }.items():
             m = re.search(r"(?:" + pattern + r")\s*(?:=|of|is|:)??\s*(" + NUM + r")", q, re.I)
             if m:
                 p[key] = float(m[1])
+                if key == "tolerance" and cls.relative_tolerance(q):
+                    p[key] /= 100
         count = cls.iteration_budget(q)
         if count is not None:
             p["max_iterations"] = count
@@ -262,6 +280,14 @@ class MethodSelector:
                 result.missing.append("Positive finite " + k)
         if "max_iterations" in p and type(p["max_iterations"]) is not int:
             result.missing.append("Integer iteration limit.")
+        if "max_iterations" in p and p["max_iterations"] > 100000:
+            result.missing.append("Iteration limit must not exceed 100000.")
+        if method in bracket and "max_iterations" in p and p["max_iterations"] < 3:
+            result.missing.append("At least three bracket samples required.")
+        if method in bracket and all(k in p for k in ("lower", "upper", "delta")):
+            step_ratio = 1 if method == "fixed_bracketing" else p.get("ratio", (1 + 5**0.5) / 2)
+            if p["delta"] * (1 + step_ratio) > p["upper"] - p["lower"]:
+                result.missing.append("Grid must fit at least three samples within bounds.")
         if "ratio" in p and p["ratio"] <= 1:
             result.missing.append("Ratio greater than one.")
         if "initial" in p:
@@ -308,7 +334,7 @@ class OptimizationAnalyzer:
     # // Author          : Aditya Bhaskar Sanap
     # // Date            : 01/12/2026
     # // ////////////////////////////////////////////////////////////
-    def analyze(self, question, *, method_override=None):
+    def analyze(self, question, *, method_override=None, _rank=True):
         """Return analysis without executing an optimization algorithm."""
         if not isinstance(question, str) or not question.strip():
             raise ValueError("Enter a mathematical question.")
@@ -347,7 +373,7 @@ class OptimizationAnalyzer:
         tail = q[(eq or start).end() :]
         source = (
             re.split(
-                r"\s+(?:over|on|in the interval|using|with|subject to|such that|where|from|starting|initial|find|without|for|performing|after)\b|[,;\n]",
+                r"\s+(?:over|on|between|in the interval|using|with|by|via|subject to|such that|where|from|starting|initial|find|without|for|performing|after|tolerance|accuracy|precision|derivative tolerance|derivative accuracy|slope tolerance|gradient tolerance|recommend)\b|[,;\n]",
                 tail,
                 maxsplit=1,
                 flags=re.I,
@@ -363,7 +389,7 @@ class OptimizationAnalyzer:
         if not variables:
             raise ValueError("Objective must contain a variable.")
         p = QuestionParameters.extract(q)
-        methods = [k for k, v in ALIASES.items() if re.search(r"\b(?:" + v + r")\b", q, re.I)]
+        methods = MethodIntent.requests(q, 2)
         r = AnalysisResult(source, goal, variables, None, p)
         if goal == "unknown":
             r.missing.append("Specify minimize or maximize.")
@@ -379,7 +405,43 @@ class OptimizationAnalyzer:
             parser,
             expr,
             method_override or (methods[0] if methods else None),
-            bool(re.search(r"bracket|promising interval", q, re.I)),
-            bool(re.search(r"derivative.free|without derivatives", q, re.I)),
+            MethodIntent.bracket_task(q),
+            MethodIntent.derivative_free(q),
         )
+        if MethodIntent.derivative_residual(q) and r.method not in (
+            "bisection",
+            "secant",
+            "newton_raphson",
+        ):
+            r.missing.append(
+                "The requested derivative residual is not this method's stopping test."
+            )
+        if QuestionParameters.relative_tolerance(q) and r.method not in (
+            "golden_section",
+            "interval_halving",
+            "fixed_bracketing",
+            "variable_bracketing",
+        ):
+            r.missing.append("Percentage accuracy requires relative interval-width stopping.")
+        if (
+            _rank
+            and method_override is None
+            and not methods
+            and not r.constraints
+            and r.goal != "unknown"
+        ):
+            from .recommendation import RecommendationEngine
+
+            try:
+                ranked = RecommendationEngine().ranked(question)
+            except (ValueError, TypeError, NotImplementedError):
+                ranked = ()
+            if ranked:
+                selected = self.analyze(question, method_override=ranked[0].method, _rank=False)
+                selected.reason = "Automatic suitability: " + ranked[0].reason
+                return selected
+            if r.ready:
+                r.missing.append(
+                    "No automatically suitable method; check the domain, problem class and requested controls."
+                )
         return r

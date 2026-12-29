@@ -21,7 +21,7 @@ class AnalyzerTests(unittest.TestCase):
                 "golden_section",
                 True,
             ),
-            ("Minimize x**2 + 54/x over [2,5] with tolerance .01", "bisection", True),
+            ("Minimize x**2 + 54/x over [2,5] with tolerance .01", "golden_section", True),
             (
                 "Minimize x**2 using Newton-Raphson with initial guess 1 and tolerance .01",
                 "newton_raphson",

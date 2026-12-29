@@ -7,6 +7,7 @@ import plotly.graph_objects as go
 from ..question_assistant import AssistantPanel
 from ..workspace_ui import WorkspaceUI
 from ..recommendation import MethodIntent
+from ..stopping import StoppingCriteria
 from .gradient_solver import GradientSolver
 from .gradient_labs import GradientLabs
 from optimization_solver.ui_components import display_frame, compact_figure
@@ -74,7 +75,7 @@ class GradientDashboard:
             return
         request = saved[1]
         p = request["problem"]
-        h, recs = solver.analyze(request)
+        h, recs = solver.analyze(request, original_question=original_question)
         st.subheader("Problem analysis")
         st.latex("f(x)=" + sp.latex(p.expression))
         st.latex(r"\nabla f=" + sp.latex(p.gradient))
@@ -93,13 +94,19 @@ class GradientDashboard:
                         request["goal"].capitalize(),
                         ", ".join(map(str, p.variables)),
                         str(tuple(request["point"])),
-                        str(request["epsilon"]),
+                        (
+                            "Not supplied (fixed iteration count)"
+                            if request["epsilon"] is None
+                            else str(request["epsilon"])
+                        ),
                         str(request["limit"]),
                     ],
                 }
             )
         )
         ordered = sorted(recs, key=lambda row: row["Status"] != "Recommended")
+        for row in ordered:
+            row["Stopping criterion"] = StoppingCriteria.gradient(request)
         explicit = (
             MethodIntent.requested(original_question, 3)
             if original_question is not None and original_question != question
@@ -109,12 +116,17 @@ class GradientDashboard:
         st.caption(
             "Conditional methods require a valid improving analytical step; local convergence is not a global guarantee."
         )
-        method = st.selectbox(
-            "Method to solve", list(ranked) + ["Compare both methods"], key="u3_method"
-        )
+        if explicit and explicit not in ranked:
+            st.warning(
+                "Requested method is not eligible. Review the initial point and method conditions."
+            )
+        if not ranked:
+            return
+        options = list(ranked) + (["Compare both methods"] if len(ranked) > 1 else [])
+        method = st.selectbox("Method to solve", options, key="u3_method")
         if st.button("Solve optimization problem", key="u3_solve", type="primary"):
             try:
-                methods = solver.METHODS if method == "Compare both methods" else (method,)
+                methods = tuple(ranked) if method == "Compare both methods" else (method,)
                 st.session_state["u3_completed"] = (
                     question,
                     method,
@@ -136,6 +148,7 @@ class GradientDashboard:
                         "Iterations": len(r["rows"]),
                         "Objective": sign * float(r["value"]),
                         "Gradient length": r["norm"],
+                        "Stopping criterion": StoppingCriteria.gradient(request),
                         "Status": r["message"],
                     }
                     for m, p, r, sign in runs
@@ -182,9 +195,12 @@ class GradientDashboard:
         )
         cols[1].metric("Objective value", format_value(sign * float(r["value"]), 6))
         cols[2].metric("Iterations", len(r["rows"]))
-        (st.success if r["converged"] and "rules out" not in r["message"] else st.warning)(
-            r["message"]
-        )
+        if r["converged"] and "rules out" not in r["message"]:
+            st.success(r["message"])
+        elif r["message"].startswith("Completed"):
+            st.info(r["message"])
+        else:
+            st.warning(r["message"])
         st.caption(
             f"Gradient length: {r['norm']:.6g}. Gradient stopping alone does not establish local or global optimality."
         )
@@ -211,7 +227,11 @@ class GradientDashboard:
                             method,
                             ", ".join(map(str, original.variables)),
                             str(tuple(request["point"])),
-                            str(request["epsilon"]),
+                            (
+                                "Not supplied (fixed iteration count)"
+                                if request["epsilon"] is None
+                                else str(request["epsilon"])
+                            ),
                             str(request["limit"]),
                         ],
                     }
@@ -260,7 +280,7 @@ class GradientDashboard:
                 st.latex(
                     r"\|c^{(k)}\|="
                     + sp.latex(sp.sqrt(row["gradient"].dot(row["gradient"])))
-                    + r">\varepsilon"
+                    + (r">0" if request["epsilon"] is None else r">\varepsilon")
                 )
                 if cg and k:
                     st.write("Step 6: Compute conjugate direction.")

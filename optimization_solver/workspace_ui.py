@@ -109,8 +109,13 @@ class WorkspaceUI:
             for index, method in enumerate(ranked, 1):
                 row = dict(by_method[method])
                 suitability = row.pop("Status", row.pop("Applicability", "Applicable"))
-                if suitability == "Recommended":
+                if suitability == "Recommended" and index != 1:
                     suitability = "Applicable"
+                if index == 1 and method in requested and suitability == "Applicable":
+                    suitability = "Recommended"
+                    row["Reason"] = (
+                        row.get("Reason", "") + " Explicitly requested and eligible."
+                    )
                 row = {
                     "Rank": index,
                     "Method": row.pop("Method"),

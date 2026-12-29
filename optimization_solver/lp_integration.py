@@ -3,6 +3,8 @@
 import re
 import numpy as np
 from .number_formatter import format_value
+from .method_intent import MethodIntent
+from .stopping import StoppingCriteria
 import sympy as sp
 from .constrained import ConstrainedProblem, GraphicalSolver
 from .linear_programming import LinearProgram, SimplexSolver
@@ -20,6 +22,7 @@ class LPIntegration:
     @staticmethod
     def from_question(question):
         """Accept explicit objective and constraints, not arbitrary word problems."""
+        question, _ = MethodIntent.strip_instruction(question, 5)
         question = question.translate(str.maketrans("₀₁₂₃₄₅₆₇₈₉", "0123456789"))
         names = sorted(
             set(re.findall(r"(?<![A-Za-z_])x[1-9][0-9]*\b", question)), key=lambda n: int(n[1:])
@@ -97,38 +100,78 @@ class LPIntegration:
     # // Author        : Aditya Bhaskar Sanap
     # // Date          : 05/12/2026
     @staticmethod
-    def recommendations(problem):
-        """Return method applicability for a graphical model."""
-        rows = [
-            {
-                "Method": "Graphical optimization",
-                "Applicability": (
-                    "Recommended" if len(problem.variables) == 2 else "Not applicable"
-                ),
-                "Reason": (
-                    "Two-variable visualization; nonlinear candidates may require further proof."
-                    if len(problem.variables) == 2
-                    else "Requires two variables."
-                ),
-            }
+    def recommendations(problem, unit=4, original_question=None):
+        """Rank constrained methods by dimension, linearity, task and verified conversion."""
+        if unit not in (4, 5):
+            raise ValueError("Constrained recommendations require Unit 4 or 5.")
+        is_lp = isinstance(problem, LinearProgram)
+        dimension = len(problem.c) if is_lp else len(problem.variables)
+        linear = is_lp or problem.linear()
+        explicit = MethodIntent.requested(original_question, unit)
+        text = (original_question or "").lower()
+        graph = dict(
+            Method="Graphical optimization",
+            Applicability="Applicable" if dimension == 2 else "Not applicable",
+            Reason=(
+                "Two-variable linear model; visualize the feasible region and compare corner solutions."
+                if dimension == 2 and linear
+                else (
+                    "Two-variable nonlinear model; feasible boundary/interior candidates may require further proof."
+                    if dimension == 2
+                    else "Graphical solver requires exactly two decision variables."
+                )
+            ),
+            **{
+                "Stopping criterion": StoppingCriteria.constrained(
+                    "Graphical optimization", linear
+                )
+            },
+        )
+        if dimension == 2 and not linear:
+            graph["Applicability"] = "Conditional"
+        simplex = dict(
+            Method="Simplex",
+            Applicability="Applicable",
+            Reason="Linear objective and constraints with nonnegative variables; tableau method scales beyond two variables.",
+            **{"Stopping criterion": StoppingCriteria.constrained("Simplex")},
+        )
+        if not is_lp:
+            try:
+                LPIntegration.convert(problem)
+            except ValueError as exc:
+                simplex["Applicability"] = "Not applicable to current input"
+                simplex["Reason"] = str(exc)
+        rows = [graph, simplex]
+        eligible = [
+            row for row in rows if row["Applicability"] in ("Applicable", "Conditional")
         ]
-        try:
-            LPIntegration.convert(problem)
-            rows.append(
-                {
-                    "Method": "Simplex",
-                    "Applicability": "Applicable",
-                    "Reason": "Linear model with explicit nonnegative bounds.",
-                }
-            )
-        except ValueError as exc:
-            rows.append(
-                {
-                    "Method": "Simplex",
-                    "Applicability": "Not applicable to current input",
-                    "Reason": str(exc),
-                }
-            )
+        if explicit and any(row["Method"] == explicit for row in eligible):
+            preferred = explicit
+        elif dimension != 2:
+            preferred = "Simplex"
+        elif not linear or simplex["Applicability"] != "Applicable":
+            preferred = "Graphical optimization"
+        elif re.search(
+            r"\b(?:tableau|basis|basic feasible|reduced cost|shadow price|sensitivity)\b", text
+        ):
+            preferred = "Simplex"
+            simplex[
+                "Reason"
+            ] += " The requested algebraic or sensitivity information requires a basis."
+        elif re.search(
+            r"\b(?:visuali[sz]e|plot|graphically|feasible region|corner points?)\b", text
+        ):
+            preferred = "Graphical optimization"
+            graph["Reason"] += " Matches the requested visualization."
+        else:
+            preferred = "Graphical optimization" if unit == 4 else "Simplex"
+        for row in eligible:
+            if row["Method"] == preferred:
+                if row["Applicability"] == "Applicable":
+                    row["Applicability"] = "Recommended"
+                if row["Method"] == explicit:
+                    row["Reason"] += " Explicitly requested."
+        rows.sort(key=lambda row: (row["Method"] != preferred, row not in eligible))
         return rows
 
     # // Function Name : compare
@@ -160,11 +203,13 @@ class LPIntegration:
                 "Status": s["status"],
                 "Point": format_value(None if s["point"] is None else tuple(s["point"])),
                 "Objective": s["objective"],
+                "Stopping criterion": StoppingCriteria.constrained("Simplex"),
             },
             {
                 "Method": "Graphical",
                 "Status": g.status,
                 "Point": format_value(g.point),
                 "Objective": g.value,
+                "Stopping criterion": StoppingCriteria.constrained("Graphical optimization"),
             },
         ], agree

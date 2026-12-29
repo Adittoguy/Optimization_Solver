@@ -8,26 +8,12 @@ not a new set of numerical algorithms or a digitization of every illustration.
 
 ## Ranking
 
-- AI suggests the mathematical question and candidate methods. Its ordering is
-  advisory; the four numerical workspaces use their Python eligibility and
-  priority rules, regardless of the AI's order.
-- Unit 2: check domain, continuity, unimodality, derivative bracket, initial
-  data, dimensionality and method requirements. For the reliability policy,
-  prefer eligible bisection, golden section, interval halving, secant, then
-  the supported local methods. A first midpoint satisfying the gradient
-  tolerance and effective curvature test receives a specific explanation.
-  A derivative-free requirement excludes derivative methods.
-- Unit 3: conjugate gradient is preferred for a quadratic with a positive
-  definite effective Hessian; local/conditional searches are distinguished.
-- Unit 4: prefer the two-variable graphical method for the graphical chapter;
-  Simplex is eligible only for a supported linear model.
-- Unit 5: prefer Simplex for the supported LP model. Graphical optimization
-  is available for two decision variables.
-- A supported explicit user instruction takes priority over the default order.
-  A method named only in AI-generated suggestions does not take priority.
-  No more than three methods are presented, and fewer are shown when appropriate.
-- These are conservative applicability-based teaching recommendations, not
-  guarantees of fastest runtime, convergence, or global optimality.
+The adaptive ranking and actual stopping contracts are documented in
+[Recommendation engine audit](RECOMMENDATION_ENGINE.md). The original user's
+explicit method and mathematical restrictions outrank model suggestions.
+Locally valid mathematical requests are preserved. The ranking shows up to
+three methods and identifies conditional suitability separately. These are
+teaching recommendations rather than runtime benchmarks.
 
 ## Graph mapping and order
 

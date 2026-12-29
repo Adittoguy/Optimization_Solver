@@ -26,57 +26,35 @@ class NewtonRaphson(BaseOptimizationMethod):
         dd = p.derivative(e, s[0], 2)
         x = initial
         r = OptimizationResult("newton_raphson")
-        if tolerance is None:
-            return self._fixed_updates(p, s[0].name, f, d, dd, x, max_iterations, r)
-        for i in range(max_iterations):
-            g = p.evaluate(d, {s[0].name: x})
-            h = p.evaluate(dd, {s[0].name: x})
-            fx = f(x)
-            r.iterations.append(
-                dict(iteration=i + 1, x=x, fx=fx, first_derivative=g, second_derivative=h)
-            )
-            if abs(g) <= tolerance:
-                return finish(
-                    r,
-                    f,
-                    (x,),
-                    h > 0,
-                    (
-                        "Stationary point with positive curvature."
-                        if h > 0
-                        else "Minimum not certified by curvature."
-                    ),
-                )
-            if h == 0:
-                return finish(r, f, (x,), False, "Zero curvature.")
-            nxt = x - g / h
-            if not math.isfinite(nxt) or nxt == x:
-                break
-            if i + 1 < max_iterations:
-                x = nxt
-        return finish(r, f, (x,), False, "Iteration or resolution limit.")
+        return self._fixed_updates(p, s[0].name, f, d, dd, x, max_iterations, r, tolerance)
 
     # // Function Name : _fixed_updates
-    # // Description   : Perform requested Newton updates with no invented tolerance.
+    # // Description   : Perform actual Newton updates, checking the supplied stopping criterion.
     # // Input         : parser, variable, objective, first, second, initial, count, result
     # // Output        : OptimizationResult with before/after values for each real update
     # // Author        : Aditya Bhaskar Sanap
     # // Date          : 27/12/2026
     @staticmethod
-    def _fixed_updates(parser, variable, objective, first, second, initial, count, result):
+    def _fixed_updates(
+        parser, variable, objective, first, second, initial, count, result, tolerance=None
+    ):
         """Count updates, not evaluations; retain an explicit local approximation."""
         x = initial
         for i in range(count):
             g = parser.evaluate(first, {variable: x})
             h = parser.evaluate(second, {variable: x})
-            if g == 0:
+            if g == 0 if tolerance is None else abs(g) <= tolerance:
                 return finish(
                     result,
                     objective,
                     (x,),
                     h > 0,
                     (
-                        "Exact stationary point reached before further updates."
+                        (
+                            "Exact stationary point reached before further updates."
+                            if tolerance is None
+                            else "Derivative tolerance reached; positive curvature."
+                        )
                         if h > 0
                         else "Stationary point; optimum not certified by curvature."
                     ),
@@ -126,6 +104,23 @@ class NewtonRaphson(BaseOptimizationMethod):
             x = nxt
         gradient = parser.evaluate(first, {variable: x})
         curvature = parser.evaluate(second, {variable: x})
+        if tolerance is not None:
+            meets = abs(gradient) <= tolerance
+            return finish(
+                result,
+                objective,
+                (x,),
+                meets and curvature > 0,
+                (
+                    (
+                        "Derivative tolerance reached; positive curvature."
+                        if curvature > 0
+                        else "Derivative tolerance reached; optimum not certified by curvature."
+                    )
+                    if meets
+                    else "Iteration limit reached."
+                ),
+            )
         status = (
             "positive effective curvature"
             if curvature > 0

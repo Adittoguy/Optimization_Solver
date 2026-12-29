@@ -1,5 +1,13 @@
 # Changelog
 
+## Recommendation engine refinement — 2026-12-29
+
+- Rank methods adaptively using mathematical eligibility, task intent and supplied parameters.
+- Preserve valid original mathematical inputs from AI rewrites and distinguish actual stopping criteria in comparisons.
+- Count real Newton updates even when both tolerance and a maximum iteration count are supplied; preserve the recurrence.
+- Expand coverage of minimization, maximization, fixed counts, invalid inputs, local search, constrained models and Streamlit workflows.
+- Preserve existing dark theme, graph order, figures and textbook methods.
+
 ## 1.3.0 — 2026-12-26
 
 - Integrate the complete five-unit v1.2.0 release into the repository.

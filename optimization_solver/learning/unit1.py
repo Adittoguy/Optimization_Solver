@@ -93,6 +93,39 @@ class UnitOneLab:
             st.markdown(
                 "**Reading the notation:** $x_i$ is a decision variable; $l_i$ and $u_i$ are its bounds. The objective ranks candidates, while inequality and equality constraints decide which candidates are allowed. Maximizing $f$ is equivalent to minimizing $-f$."
             )
+            with st.expander("Choose a solution method"):
+                st.table(
+                    [
+                        {
+                            "Problem class": "Bounded single-variable, unimodal",
+                            "Workspace": "Single Variable Optimization Methods",
+                            "Method family": "Interval reduction; derivative methods if a valid slope bracket exists",
+                        },
+                        {
+                            "Problem class": "Unconstrained differentiable polynomial with initial point",
+                            "Workspace": "Gradient-Based Methods for Nonlinear Problems",
+                            "Method family": "Steepest descent or conjugate gradient, subject to line-search conditions",
+                        },
+                        {
+                            "Problem class": "Two-variable constrained problem",
+                            "Workspace": "Graphical Optimization",
+                            "Method family": "Graphical candidate evaluation; nonlinear global optimality may remain unverified",
+                        },
+                        {
+                            "Problem class": "Linear model with nonnegative decision variables",
+                            "Workspace": "Linear Programming Methods",
+                            "Method family": "Simplex; graphical alternative for two variables",
+                        },
+                        {
+                            "Problem class": "Discrete, combinatorial or multiple objectives",
+                            "Workspace": "Introduction to Optimization",
+                            "Method family": "Model classification and examples; no general-purpose solver for these classes",
+                        },
+                    ]
+                )
+                st.caption(
+                    "Classify the problem first, then enter the mathematical model in the matching numerical workspace."
+                )
             labs.box(st)
             labs.aquarium(st)
             return

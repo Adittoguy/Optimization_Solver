@@ -5,6 +5,8 @@ import math
 import sympy as sp
 import pandas as pd
 from .gradient import GradientProblem
+from ..method_intent import MethodIntent
+from ..analyzer import QuestionParameters
 from .unit3_content import TABLE_COLUMNS
 
 
@@ -29,19 +31,25 @@ class GradientSolver:
     # // Date          : 05/12/2026
     def parse(self, question):
         """Parse a complete supported question without silently dropping constraints."""
-        explicit = None
-        for method in self.METHODS:
-            pattern = (
-                r"\s+using\s+"
-                + re.escape(method.removesuffix(" Method"))
-                + r"(?:\s+method)?\s*\.?$"
+        derivative_free = MethodIntent.derivative_free(question)
+        if derivative_free:
+            raise ValueError(
+                "Gradient methods require derivatives; a derivative-free method is necessary."
             )
-            if re.search(pattern, question, re.I):
-                question = re.sub(pattern, "", question, flags=re.I)
-                explicit = method
-                break
+        question, explicit = MethodIntent.strip_instruction(question, 3)
+        question = question.translate(str.maketrans("₀₁₂₃₄₅₆₇₈₉", "0123456789"))
+        if explicit:
+            alias = MethodIntent.ALIASES[3][explicit]
+            question = re.sub(
+                r"\s+(?:using|by|via|with)\s+(?:the\s+)?(?:"
+                + alias
+                + r")(?:\s+method)?(?=\s+with\s+initial)",
+                "",
+                question,
+                flags=re.I,
+            )
         match = re.fullmatch(
-            r"\s*(minimize|maximize)\s+(?:f\(x\)\s*=\s*)?(.+?)\s+with\s+initial\s+(?:solution\s+)?point\s*\(([^()]*)\)\s*(.*)",
+            r"\s*(minimi[sz]e|maximi[sz]e)\s+(?:f\([^)]*\)\s*=\s*)?(.+?)\s+(?:with|starting from|from)\s+(?:the\s+)?initial\s+(?:solution\s+)?point\s*\(([^()]*)\)\s*(.*)",
             question.strip().rstrip("."),
             re.I,
         )
@@ -65,16 +73,22 @@ class GradientSolver:
                 seen.add("eps")
                 tail = tail[m.end() :]
                 continue
-            m = re.match(r"(?:and\s+)?(?:for\s+|maximum\s+)?(\d+)\s+iterations?\b", tail, re.I)
+            m = re.match(
+                r"(?:and\s+)?(?:for\s+|performing\s+|maximum\s+)?([\w-]+(?:[ -][a-z]+)?)\s+iterations?\b",
+                tail,
+                re.I,
+            )
             if m and "limit" not in seen:
-                limit = int(m[1])
+                limit = QuestionParameters.iteration_budget(m[1] + " iterations")
+                if type(limit) is not int:
+                    raise ValueError("Iteration count must be a positive integer.")
                 seen.add("limit")
                 tail = tail[m.end() :]
                 continue
             raise ValueError("Unsupported or repeated question parameter: " + tail)
         if "limit" in seen and "eps" not in seen:
-            eps = 1e-12
-        if not math.isfinite(eps) or eps <= 0 or not 1 <= limit <= 100:
+            eps = None
+        if (eps is not None and (not math.isfinite(eps) or eps <= 0)) or not 1 <= limit <= 100:
             raise ValueError("Accuracy must be positive and iteration limit 1–100.")
         problem = GradientProblem(source, len(point))
         problem.vector(point)
@@ -83,7 +97,7 @@ class GradientSolver:
             point=point,
             epsilon=eps,
             limit=limit,
-            goal=goal.lower(),
+            goal="minimize" if goal.lower().startswith("min") else "maximize",
             method=explicit,
         )
 
@@ -93,26 +107,101 @@ class GradientSolver:
     # // Output        : Computed result
     # // Author        : Aditya Bhaskar Sanap
     # // Date          : 05/12/2026
-    def analyze(self, request):
-        """Classify curvature conservatively and explain both method statuses."""
+    def analyze(self, request, original_question=None):
+        """Rank quadratic and nonlinear cases using curvature and initial direction evidence."""
         p = request["problem"]
         h = sp.hessian(p.expression, p.variables)
+        sign = 1 if request["goal"] == "minimize" else -1
+        effective = sign * h
         quadratic = not h.free_symbols
-        effective = h if request["goal"] == "minimize" else -h
         definite = quadratic and effective.is_positive_definite is True
+        c = sign * p.gradient.subs(dict(zip(p.variables, request["point"])))
+        norm = math.sqrt(float(c.dot(c)))
+        eps = request["epsilon"]
+        already_stationary = norm == 0 if eps is None else norm <= eps
+        explicit = (
+            MethodIntent.requested(original_question, 3)
+            if original_question is not None
+            else request.get("method")
+        )
+        reason = "Local stationary search only; every analytical step must be improving."
+        if MethodIntent.derivative_free(original_question):
+            return h, [
+                dict(
+                    Method=m,
+                    Status="Not applicable",
+                    Reason="Gradient methods require derivatives.",
+                )
+                for m in self.METHODS
+            ]
+        if already_stationary:
+            at_start = effective.subs(dict(zip(p.variables, request["point"])))
+            if norm == 0 and at_start.is_positive_semidefinite is False:
+                return h, [
+                    dict(
+                        Method=m,
+                        Status="Not applicable",
+                        Reason="Initial point is stationary with negative effective curvature; neither method can move toward an optimum from this point.",
+                    )
+                    for m in self.METHODS
+                ]
+        # For a positive-definite quadratic, both first directions are identical.
+        # If Hc is proportional to c, the exact line search can finish in one step.
+        one_step = False
+        if definite and not already_stationary:
+            eigenvalue = c.dot(effective * c) / c.dot(c)
+            one_step = all(sp.simplify(v) == 0 for v in effective * c - eigenvalue * c)
+        if not definite and not already_stationary:
+            try:
+                transformed = (
+                    p if sign == 1 else GradientProblem(str(-p.expression), len(p.variables))
+                )
+                transformed.line_search(request["point"], -c)
+            except (ValueError, ArithmeticError, TypeError, NotImplementedError) as exc:
+                return h, [
+                    dict(
+                        Method=m,
+                        Status="Not applicable",
+                        Reason="Initial analytical descent step unavailable: " + str(exc),
+                    )
+                    for m in self.METHODS
+                ]
+        preferred = explicit or (
+            self.METHODS[0]
+            if already_stationary or one_step or not definite
+            else self.METHODS[1]
+        )
         rows = []
         for i, method in enumerate(self.METHODS):
-            status = ("Recommended" if i == 1 else "Applicable") if definite else "Conditional"
-            reason = (
-                (
-                    "Positive-definite effective Hessian; conjugate directions can reduce iterations."
-                    if i
-                    else "Negative gradient gives a local descent direction."
+            if definite:
+                status = "Recommended" if method == preferred else "Applicable"
+                if already_stationary:
+                    detail = (
+                        "Initial gradient criterion already satisfied; no update is needed."
+                    )
+                elif one_step:
+                    detail = "Initial gradient is a Hessian eigenvector; exact line search reaches the minimum in one update. Both methods start identically."
+                elif i:
+                    detail = "Positive-definite effective quadratic; conjugate directions avoid repeatedly discarding prior search information."
+                else:
+                    detail = "Negative gradient gives a descent direction; suitable for this effective quadratic."
+            else:
+                status = "Conditional"
+                detail = (
+                    "Initial gradient criterion satisfied; curvature and optimality still require checking."
+                    if already_stationary
+                    else reason
+                    + (
+                        " Steepest descent recalculates its direction each step."
+                        if not i
+                        else " Conjugate directions may lose descent on nonlinear objectives."
+                    )
                 )
-                if definite
-                else "Local stationary search only; a valid improving analytical step must exist."
-            )
-            rows.append(dict(Method=method, Status=status, Reason=reason))
+            if explicit == method:
+                detail += " Explicitly requested."
+            rows.append(dict(Method=method, Status=status, Reason=detail))
+        if not definite and preferred == self.METHODS[1]:
+            rows.reverse()
         return h, rows
 
     # // Function Name : solve
