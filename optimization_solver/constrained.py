@@ -7,6 +7,7 @@ import numpy as np
 import sympy as sp
 from scipy.optimize import linprog
 from .expression_parser import ExpressionParser
+from .analyzer import QuestionParameters
 
 
 @dataclass(frozen=True)
@@ -59,8 +60,8 @@ class ConstrainedProblem:
         # // Date          : 05/12/2026
         def polynomial(text):
             """Validate a finite real polynomial of degree at most two."""
-            text = text.replace("−", "-").replace("₁", "1").replace("₂", "2")
-            text = re.sub(r"(?<=\d)(?=[A-DF-Za-df-z])", "*", text)
+            text = text.replace("−", "-").replace("×", "*").replace("÷", "/")
+            text = QuestionParameters.normalize_expression(text, names)
             expr = parser.parse(text)
             if not expr.free_symbols <= set(symbols) or not expr.is_polynomial(*symbols):
                 raise ValueError(
@@ -105,6 +106,7 @@ class ConstrainedProblem:
     @classmethod
     def from_question(cls, question, variables="x1,x2"):
         """Read a mathematical question with explicit objective and constraint lines."""
+        question = question.translate(str.maketrans("₀₁₂₃₄₅₆₇₈₉", "0123456789"))
         match = re.fullmatch(
             r"\s*(minimize|maximize|minimise|maximise)\s+(.+?)\s*(?:subject to|s\.t\.)\s*(.+)",
             question,

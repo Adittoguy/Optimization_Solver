@@ -284,7 +284,8 @@ def render_solver(st):
             "" if method == "Automatic selection" else " using " + method
         )
         st.caption("Review the entered parameters, then analyze the problem.")
-    if st.button("Analyze mathematical function", key="u2_analyze"):
+    reanalyze = st.session_state.pop("u2_reanalyze", False)
+    if st.button("Analyze mathematical function", key="u2_analyze") or reanalyze:
         st.session_state.pop("function_profile", None)
         st.session_state.pop("completed", None)
         st.session_state.pop("comparison", None)
@@ -329,25 +330,43 @@ def render_solver(st):
             )
             ranked = tuple(row.method for row in eligible_rows)
             by_id = {row.method: row for row in eligible_rows}
-            WorkspaceUI.recommendations(
-                st,
-                [
-                    {
-                        "Method": by_id[m].name,
-                        "Status": by_id[m].status,
-                        "Reason": recommender.compact_reason(by_id[m]),
-                        "Stopping criterion": StoppingCriteria.scalar(
-                            m,
-                            OptimizationAnalyzer()
-                            .analyze(question, method_override=m, _rank=False)
-                            .parameters,
-                        ),
-                    }
-                    for m in ranked
-                ],
-            )
+            pending_methods = ()
+            if not ranked or (explicit and explicit not in ranked):
+                pending_methods = recommender.pending(
+                    question, original_question=original_question
+                )
+            if pending_methods and ranked:
+                pending_methods = tuple(
+                    row for row in pending_methods if row.method == explicit
+                )[:1]
+                if pending_methods:
+                    ranked = ranked[:2]
+            if pending_methods:
+                WorkspaceUI.missing_controls(st, question, original_question, pending_methods)
+            if ranked or not pending_methods:
+                WorkspaceUI.recommendations(
+                    st,
+                    [
+                        {
+                            "Method": by_id[m].name,
+                            "Status": by_id[m].status,
+                            "Reason": recommender.compact_reason(by_id[m]),
+                            "Stopping criterion": StoppingCriteria.scalar(
+                                m,
+                                OptimizationAnalyzer()
+                                .analyze(question, method_override=m, _rank=False)
+                                .parameters,
+                            ),
+                        }
+                        for m in ranked
+                    ],
+                )
             eligible = {m: by_id[m].name for m in ranked}
-            if explicit and explicit not in eligible:
+            if (
+                explicit
+                and explicit not in eligible
+                and not any(row.method == explicit for row in pending_methods)
+            ):
                 st.warning(
                     "Requested method is not eligible. Select an alternative or revise the inputs."
                 )
@@ -422,12 +441,13 @@ def render_solver(st):
                         comparison_figure = compact_figure(fig, precision)
             else:
                 selection_blocked = True
-                st.info(
-                    "No eligible method. Review required inputs: "
-                    + "; ".join(
-                        requested.missing or ["Mathematical suitability not established."]
+                if not pending_methods:
+                    st.info(
+                        "No eligible method. Review required inputs: "
+                        + "; ".join(
+                            requested.missing or ["Mathematical suitability not established."]
+                        )
                     )
-                )
         except (ValueError, TypeError, NotImplementedError) as exc:
             st.warning(f"Method recommendations unavailable: {exc}")
     if st.button(
@@ -491,6 +511,12 @@ def render_solver(st):
         st.warning(r.message)
     if r.bracket is not None:
         st.write("Final bracket: " + format_value(r.bracket, digits))
+    if a.method in ("hooke_jeeves", "univariate_search"):
+        st.caption(
+            "Reaching an improved point does not itself satisfy the stopping test. "
+            "The search checks for improvement at smaller step sizes until alpha reaches "
+            "the specified tolerance; an iteration with no better point is still a search iteration."
+        )
     st.caption("Convergence does not guarantee global optimality.")
     analysis_tab, iterations_tab, graphs_tab, exports_tab = st.tabs(
         ["Analysis", "Iterations", "Graphs", "Downloads"]

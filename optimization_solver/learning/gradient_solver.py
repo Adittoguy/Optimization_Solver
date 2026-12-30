@@ -37,19 +37,27 @@ class GradientSolver:
                 "Gradient methods require derivatives; a derivative-free method is necessary."
             )
         question, explicit = MethodIntent.strip_instruction(question, 3)
+        if re.search(r"subject to|such that|[<>≤≥]", question, re.I):
+            raise ValueError(
+                "Gradient methods do not enforce general constraints. Use the constrained workspace."
+            )
         question = question.translate(str.maketrans("₀₁₂₃₄₅₆₇₈₉", "0123456789"))
         if explicit:
             alias = MethodIntent.ALIASES[3][explicit]
             question = re.sub(
                 r"\s+(?:using|by|via|with)\s+(?:the\s+)?(?:"
                 + alias
-                + r")(?:\s+method)?(?=\s+with\s+initial)",
+                + r")(?:\s+method)?(?=\s+(?:with\s+initial|starting from|starting at|starting point|from))",
                 "",
                 question,
                 flags=re.I,
             )
         match = re.fullmatch(
-            r"\s*(minimi[sz]e|maximi[sz]e)\s+(?:f\([^)]*\)\s*=\s*)?(.+?)\s+(?:with|starting from|from)\s+(?:the\s+)?initial\s+(?:solution\s+)?point\s*\(([^()]*)\)\s*(.*)",
+            r"\s*(minimi[sz]e|maximi[sz]e)\s+(?:f\([^)]*\)\s*=\s*)?(.+?)"
+            r"\s+(?:(?:with|starting from|from)\s+(?:the\s+)?"
+            r"(?:initial\s+(?:solution\s+)?(?:point|guess)\s*(?:of|=|:)?\s*)?"
+            r"|(?:starting point|starting at|start from|x_?0)\s*(?:=|:)?\s*)"
+            r"\(([^()]*)\)\s*[,;]?\s*(.*)",
             question.strip().rstrip("."),
             re.I,
         )
@@ -59,12 +67,17 @@ class GradientSolver:
             )
         goal, source, coords, tail = match.groups()
         point = [sp.Rational(v.strip()) for v in coords.split(",")]
+        declared = QuestionParameters.declared_variables(question)
+        names = declared if len(declared) == len(point) and declared != ("x",) else None
+        if len(declared) > 1 and names is None:
+            raise ValueError("Initial coordinates must match the declared function arguments.")
+        source = QuestionParameters.normalize_expression(source, declared)
         eps, limit = 0.09, 40
         seen = set()
         while tail.strip():
-            tail = tail.strip()
+            tail = tail.strip().lstrip(",;").strip()
             m = re.match(
-                r"(?:and\s+)?(?:accuracy|tolerance|epsilon|ε)\s*=?\s*(\d*\.?\d+(?:e[+-]?\d+)?)\b",
+                r"(?:and\s+)?(?:accuracy|tolerance|epsilon|ε)\s*(?:=|of|is|:)?\s*(\d*\.?\d+(?:e[+-]?\d+)?)\b",
                 tail,
                 re.I,
             )
@@ -90,7 +103,7 @@ class GradientSolver:
             eps = None
         if (eps is not None and (not math.isfinite(eps) or eps <= 0)) or not 1 <= limit <= 100:
             raise ValueError("Accuracy must be positive and iteration limit 1–100.")
-        problem = GradientProblem(source, len(point))
+        problem = GradientProblem(source, len(point), names)
         problem.vector(point)
         return dict(
             problem=problem,
@@ -99,6 +112,7 @@ class GradientSolver:
             limit=limit,
             goal="minimize" if goal.lower().startswith("min") else "maximize",
             method=explicit,
+            default_accuracy=not seen,
         )
 
     # // Function Name : analyze
@@ -154,7 +168,11 @@ class GradientSolver:
         if not definite and not already_stationary:
             try:
                 transformed = (
-                    p if sign == 1 else GradientProblem(str(-p.expression), len(p.variables))
+                    p
+                    if sign == 1
+                    else GradientProblem(
+                        str(-p.expression), len(p.variables), tuple(map(str, p.variables))
+                    )
                 )
                 transformed.line_search(request["point"], -c)
             except (ValueError, ArithmeticError, TypeError, NotImplementedError) as exc:
@@ -216,7 +234,13 @@ class GradientSolver:
             raise ValueError("Unknown method.")
         p = request["problem"]
         sign = 1 if request["goal"] == "minimize" else -1
-        effective = p if sign == 1 else GradientProblem(str(-p.expression), len(p.variables))
+        effective = (
+            p
+            if sign == 1
+            else GradientProblem(
+                str(-p.expression), len(p.variables), tuple(map(str, p.variables))
+            )
+        )
         result = (
             effective.steepest(request["point"], request["epsilon"], request["limit"])
             if method == self.METHODS[0]

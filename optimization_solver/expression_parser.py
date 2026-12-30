@@ -128,9 +128,16 @@ class ExpressionParser:
         if any(symbol.name not in values for symbol in expression.free_symbols):
             raise EvaluationError("Missing variable assignment.")
         try:
-            result = float(
-                expression.evalf(subs={s: values[s.name] for s in expression.free_symbols})
-            )
+            substitutions = {s: values[s.name] for s in expression.free_symbols}
+            result = float(expression.evalf(subs=substitutions))
+            # SymPy evalf may return a tiny nonzero estimate for exact cancellation.
+            # Confirm exact zero only; never round a genuinely small objective to zero.
+            if 0 < abs(result) < 1e-100:
+                exact = expression.subs(
+                    {symbol: sp.Rational(str(value)) for symbol, value in substitutions.items()}
+                )
+                if exact.is_zero is True:
+                    result = 0.0
         except (TypeError, ValueError, OverflowError, ZeroDivisionError) as exc:
             raise EvaluationError("Expression is not finite and real at this point.") from exc
         if not math.isfinite(result):

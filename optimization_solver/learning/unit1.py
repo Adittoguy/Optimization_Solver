@@ -64,6 +64,9 @@ class UnitOneLab:
         """Render only the selected learning topic."""
         st.title("Introduction to Optimization")
         st.caption("A. J. Kulkarni, Optimization Methods and Algorithms (2025), Chapter 1")
+        st.caption(
+            "Use Units 2–5 for numerical question solving; this unit covers modeling and foundational concepts."
+        )
         workspace = st.radio(
             "Workspace",
             ("Learn the Methods", "Examples & Exercises"),

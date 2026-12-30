@@ -10,8 +10,8 @@ ALIASES = {
     "newton_raphson": r"newton[ -]raphson",
     "bisection": r"bisection",
     "secant": r"secant",
-    "univariate_search": r"univariate search",
-    "hooke_jeeves": r"hooke?[ -]jeeves",
+    "univariate_search": r"uni[ -]?variate(?: search)?",
+    "hooke_jeeves": r"hooke?[ -]jeeves(?: pattern search)?",
 }
 
 

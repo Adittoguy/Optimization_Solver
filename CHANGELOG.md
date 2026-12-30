@@ -1,5 +1,14 @@
 # Changelog
 
+## Question acceptance and recovery hotfix — 2026-12-31
+
+- Recognize ordinary starting-coordinate wording, separate initial step size (alpha) from additive reduction (delta), and preserve declared coordinate order and unambiguous implicit products.
+- Keep locally parseable mathematical models authoritative even when controls are missing. Offer up to three conditional methods with explicitly missing numeric inputs, and require the student to supply the values before solving.
+- Offer confirmed cross-unit routing for explicit numerical methods and derivative-free questions; preserve mathematical restrictions through the transfer. Unit 1 remains the conceptual workspace.
+- Accept named gradient variables in declared order and ordinary starting-point wording; disclose the existing gradient defaults when neither accuracy nor count is supplied.
+- Share normalization of subscript notation and implicit mathematical products with constrained chapters. Preserve the established direct-search iteration schedule and explain why attaining a candidate does not stop the method.
+- Regression tests reproduce the reported direct-search and incomplete engineering questions, numerical results, AI misrouting, and real Streamlit recovery.
+
 ## Recommendation engine refinement — 2026-12-29
 
 - Rank methods adaptively using mathematical eligibility, task intent and supplied parameters.

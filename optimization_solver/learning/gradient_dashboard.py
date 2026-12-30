@@ -70,10 +70,14 @@ class GradientDashboard:
         saved = st.session_state.get("u3_analysis")
         if not saved or saved[0] != question:
             st.caption(
-                "Enter an unconstrained polynomial objective with explicit multiplication and an initial point, then analyze."
+                "Enter an unconstrained polynomial objective with an initial point and accuracy or iteration count, then analyze."
             )
             return
         request = saved[1]
+        if request.get("default_accuracy"):
+            st.info(
+                "No stopping control supplied. The existing gradient-workspace defaults are accuracy 0.09 and at most 40 iterations. Add an accuracy or iteration count to your question to change them before solving."
+            )
         p = request["problem"]
         h, recs = solver.analyze(request, original_question=original_question)
         st.subheader("Problem analysis")

@@ -79,6 +79,101 @@ class WorkspaceUI:
         )
         return goal, objective, constraints
 
+    # // Function Name : missing_controls
+    # // Description   : Let students explicitly complete missing numeric inputs for an otherwise suitable method.
+    # // Author        : Aditya Bhaskar Sanap
+    @staticmethod
+    def missing_controls(st, question, original_question, rows):
+        from hashlib import sha256
+        from .analyzer import OptimizationAnalyzer, QuestionParameters
+        from .question_assistant import Interpretation
+        from .method_intent import MethodIntent
+
+        key = "u2_complete_" + sha256(question.encode()).hexdigest()[:16]
+        labels = {
+            "initial": "Initial point",
+            "lower": "Lower bound",
+            "upper": "Upper bound",
+            "alpha": "Initial step size (alpha)",
+            "delta": "Step reduction / increment (delta)",
+            "tolerance": "Tolerance (epsilon)",
+        }
+        st.subheader("Suitable methods — inputs needed")
+        st.table(
+            [
+                {
+                    "Method": row.name,
+                    "Required inputs": ", ".join(labels[k] for k in row.missing),
+                    "Reason": row.reason,
+                }
+                for row in rows
+            ]
+        )
+        st.caption(
+            "Supply the missing values before solving. No numerical controls are invented."
+        )
+        by_method = {row.method: row for row in rows}
+        chosen = st.selectbox(
+            "Method to complete",
+            list(by_method),
+            format_func=lambda m: by_method[m].name,
+            key=key + "_method",
+        )
+        row = by_method[chosen]
+        with st.form(key + "_" + chosen):
+            supplied = {}
+            for field in row.missing:
+                if field == "initial":
+                    supplied[field] = st.text_input(
+                        labels[field], placeholder="e.g. (2,1)", key=key + chosen + field
+                    )
+                else:
+                    supplied[field] = st.number_input(
+                        labels[field], value=None, format="%.12g", key=key + chosen + field
+                    )
+            submitted = st.form_submit_button("Apply values and analyze")
+        if not submitted:
+            return
+        if any(value is None or value == "" for value in supplied.values()):
+            st.warning("Enter every required value.")
+            return
+        parts = []
+        if "initial" in supplied:
+            parts.append("initial point " + supplied["initial"])
+        if "lower" in supplied or "upper" in supplied:
+            controls = QuestionParameters.extract(question)
+            lo, hi = supplied.get("lower", controls.get("lower")), supplied.get(
+                "upper", controls.get("upper")
+            )
+            if lo is None or hi is None:
+                st.warning("Supply both search bounds.")
+                return
+            parts.append(f"over [{lo},{hi}]")
+        for field in ("alpha", "delta", "tolerance"):
+            if field in supplied:
+                parts.append(f"{field}={supplied[field]}")
+        completed = question.strip().rstrip(".") + " with " + " ".join(parts)
+        try:
+            analysis = OptimizationAnalyzer().analyze(
+                completed, method_override=chosen, _rank=False
+            )
+            if not analysis.ready:
+                st.warning("Review values: " + "; ".join(analysis.missing))
+                return
+        except (ValueError, ArithmeticError) as exc:
+            st.warning(str(exc))
+            return
+        source = original_question or question
+        if not MethodIntent.requests(source, 2):
+            completed += " using " + row.name
+            source += " using " + row.name
+        st.session_state["om_routed_proposal"] = Interpretation(
+            completed, (), unit=2, source_question=source
+        )
+        st.session_state["u2_pending_question"] = completed
+        st.session_state["u2_reanalyze"] = True
+        st.rerun()
+
     # // Function Name : recommendations
     # // Description   : Present at most three eligible options, ordered by preference.
     # // Author        : Aditya Bhaskar Sanap

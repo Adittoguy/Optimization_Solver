@@ -442,6 +442,25 @@ class RecommendationEngine:
         eligible.sort(key=lambda row: (row.method != explicit, status_order[row.status]))
         return tuple(eligible[: max(0, min(limit, 3))])
 
+    # // Function Name : pending
+    # // Description   : Return suitable methods whose execution needs explicit missing controls.
+    # // Author        : Aditya Bhaskar Sanap
+    def pending(self, question, *, original_question=None, limit=3):
+        intent = original_question if original_question is not None else question
+        bracket_task = MethodIntent.bracket_task(intent) or MethodIntent.requested(
+            intent, 2
+        ) in ("fixed_bracketing", "variable_bracketing")
+        controls = {"initial", "lower", "upper", "alpha", "delta", "tolerance"}
+        return tuple(
+            row
+            for row in self.recommend(question, original_question=original_question)
+            if row.status != "Not applicable"
+            and row.missing
+            and set(row.missing) <= controls
+            and row.preliminary == bracket_task
+            and not row.reason.lower().startswith(("not unimodal", "unimodality fails"))
+        )[:limit]
+
     # // Function Name : compact_reason
     # // Description   : Shorten known recommendation messages for display.
     # // Input         : MethodRecommendation

@@ -15,15 +15,26 @@ class GradientProblem:
     # // Output        : None
     # // Author        : Aditya Bhaskar Sanap
     # // Date          : 05/12/2026
-    def __init__(self, source, dimension):
+    def __init__(self, source, dimension, names=None):
         """Parse an objective in x1 through xn, retaining exact decimal coefficients."""
         if not 1 <= dimension <= 10:
             raise ValueError("Use 1–10 coordinates.")
-        self.variables = tuple(sp.Symbol(f"x{i+1}", real=True) for i in range(dimension))
+        names = (
+            tuple(names) if names is not None else tuple(f"x{i+1}" for i in range(dimension))
+        )
+        if (
+            len(names) != dimension
+            or len(set(names)) != dimension
+            or any(name in ("pi", "e", "alpha") for name in names)
+        ):
+            raise ValueError("Provide distinct decision variables matching the initial point.")
+        self.variables = tuple(sp.Symbol(name, real=True) for name in names)
         expr = ExpressionParser().parse(source)
         self.expression = expr.xreplace({v: sp.Rational(str(v)) for v in expr.atoms(sp.Float)})
         if self.expression.free_symbols.difference(self.variables):
-            raise ValueError("Use only x1 through xn matching the point dimension.")
+            raise ValueError(
+                "Use only the declared decision variables matching the point dimension."
+            )
         if not self.expression.is_polynomial(*self.variables):
             raise ValueError(
                 "This batch supports polynomial objectives for analytical line search."

@@ -42,6 +42,9 @@ class UnitNavigation:
             ) or key.startswith(("selected_", "compare_")):
                 st.session_state[key] = st.session_state[key]
         st.sidebar.header("Optimization Solver")
+        pending = st.session_state.pop("om_pending_route", None)
+        if pending is not None:
+            AssistantPanel.apply_route(st, self.UNITS, pending)
         AssistantPanel.route(st, self.UNITS)
         unit = st.sidebar.radio("Select unit", self.UNITS, index=0, key="nav_unit")
         st.sidebar.divider()

@@ -57,9 +57,9 @@ class QuestionAssistant:
         "Do not invent or mark a tolerance as missing in this case. Preserve supplied tolerance if present. "
         "For a single variable, write the starting value as 'initial guess 0.5', not a named tuple. "
         "Include supplied alpha, delta, ratio, maximum iterations, explicit derivative-free requirements and explicitly requested method. "
-        "No general constraints. Use x or actual variable names.",
+        "No general constraints. Use the original function argument order and actual variable names. For coordinate search, initial step size is alpha and step reduction is delta. Keep derivative-free restrictions.",
         3: "Minimize/Maximize f(x) = polynomial with initial point (a,b) "
-        "and accuracy epsilon for N iterations. Use x1 through xn. "
+        "and accuracy epsilon for N iterations. Preserve decision variable names and their coordinate order. "
         "Omit accuracy or iteration limit only if not supplied. Append using Steepest Descent Method or using Conjugate Gradient Method only if explicitly requested. No constraints.",
         4: "Minimize/Maximize expression\nSubject to\nconstraint per line. "
         "Use x1,x2; include all bounds. Only degree <= 2.",
@@ -244,8 +244,9 @@ class QuestionAssistant:
             "Never invent values, constraints, assumptions, or missing inputs. "
             "Preserve the requested optimization direction and explicit method, if any. "
             "Do not insert a suggested method into the mathematical question unless the user explicitly requested it. "
-            "If unsupported or ambiguous, list the missing or unsupported information "
-            "and leave question empty. Return a JSON object with exactly "
+            "If a model is clear but numerical controls are missing, return the known mathematical model "
+            "and list only missing controls: do not invent them. If the model itself is ambiguous or unsupported, "
+            "leave question empty. Return a JSON object with exactly "
             + schema
             + " No numerical answer, code, or additional fields. "
             + guidance
@@ -285,20 +286,48 @@ class QuestionAssistant:
             raise InterpretationError(
                 "The interpreter returned an invalid response. Use manual input."
             ) from None
-        if target in (2, 3, 4, 5) and not missing:
-            # A locally complete mathematical request is authoritative over an AI rewrite.
-            # Word problems still use the proposed model and require user confirmation.
-            if self._locally_complete(question, target):
+        # Explicit mathematical requests and derivative restrictions outrank AI routing.
+        local_target = self.suggest_unit(question, unit)
+        if local_target is not None:
+            target = local_target
+            methods = [m for m in methods if m in self.METHODS[target]]
+        if target in (2, 3, 4, 5) and self._locally_complete(question, target):
+            return Interpretation(
+                question.strip(),
+                tuple(dict.fromkeys(methods)),
+                unit=target,
+                source_question=question,
+            )
+        if target in (2, 3) and re.search(r"subject to|such that|[<>≤≥]", question, re.I):
+            return Interpretation(
+                "",
+                (),
+                (
+                    "The original question contains constraints; use a constrained workspace and preserve all restrictions.",
+                ),
+                target,
+                question,
+            )
+        if target == 2:
+            # Preserve a locally parseable expression even when controls are missing.
+            if self._partial_scalar(question):
                 return Interpretation(
                     question.strip(),
                     tuple(dict.fromkeys(methods)),
-                    unit=target,
+                    unit=2,
                     source_question=question,
                 )
-        if target == 2:
             preserved = self._preserve_iteration_controls(question, proposed, methods, missing)
             if preserved is not None:
                 return preserved
+            if missing and self._partial_scalar(proposed):
+                return Interpretation(
+                    proposed.strip(),
+                    tuple(dict.fromkeys(methods)),
+                    tuple(missing),
+                    target,
+                    question,
+                )
         if missing:
             return Interpretation("", (), tuple(missing), target, question)
         return Interpretation(
@@ -307,6 +336,54 @@ class QuestionAssistant:
             unit=target,
             source_question=question,
         )
+
+    # // Function Name : _partial_scalar
+    # // Description   : Validate a partial scalar/direct-search model without assigning controls.
+    # // Author        : Aditya Bhaskar Sanap
+    @staticmethod
+    def _partial_scalar(question):
+        try:
+            result = OptimizationAnalyzer().analyze(question, _rank=False)
+            return result.goal in ("minimize", "maximize") and not result.constraints
+        except (ValueError, TypeError, ArithmeticError, NotImplementedError):
+            return False
+
+    # // Function Name : suggest_unit
+    # // Description   : Detect a clear cross-unit method or derivative restriction.
+    # // Author        : Aditya Bhaskar Sanap
+    @staticmethod
+    def suggest_unit(question, current=None):
+        from .method_intent import MethodIntent
+
+        constrained = bool(re.search(r"subject to|such that|[<>≤≥]", question or "", re.I))
+        if constrained:
+            explicit = MethodIntent.requested(question, 4)
+            if explicit == "Simplex":
+                return 5
+            if explicit == "Graphical optimization":
+                return 4
+            if current not in (4, 5):
+                if QuestionAssistant._locally_complete(question, 4):
+                    return 4
+                if QuestionAssistant._locally_complete(question, 5):
+                    return 5
+            return None
+        if MethodIntent.requests(question, 2) or MethodIntent.derivative_free(question):
+            return 2
+        if MethodIntent.requests(question, 3):
+            return 3
+        if current in (3, 4, 5) or current is None:
+            try:
+                model = OptimizationAnalyzer().analyze(question, _rank=False)
+                if model.goal in ("minimize", "maximize") and not model.constraints:
+                    if len(model.variables) == 1:
+                        return 2
+                    controls = QuestionParameters.extract(question)
+                    if "alpha" in controls or "delta" in controls:
+                        return 2
+            except (ValueError, TypeError, ArithmeticError, NotImplementedError):
+                pass
+        return None
 
     # // Function Name : _locally_complete
     # // Description   : Prefer a valid original equation model over an AI rewrite.
@@ -431,6 +508,7 @@ class AssistantPanel:
     @staticmethod
     def render(st, question, unit, key):
         state_key = key + "_interpretation"
+        AssistantPanel.offer_route(st, question, unit, key)
         if not QuestionAssistant.configured():
             st.caption(
                 "Manual question analysis is available. AI interpretation is not configured."
@@ -464,6 +542,13 @@ class AssistantPanel:
         proposal = saved[1]
         if proposal.missing:
             st.warning("Review the question: " + "; ".join(proposal.missing))
+            if not proposal.question:
+                return question, ()
+        if proposal.unit != unit:
+            if QuestionAssistant.suggest_unit(question, unit) != proposal.unit:
+                AssistantPanel.offer_route(
+                    st, question, unit, key + "_ai_route", proposal=proposal
+                )
             return question, ()
         st.markdown("**Proposed mathematical input**")
         st.code(proposal.question, language=None)
@@ -522,7 +607,8 @@ class AssistantPanel:
             proposal = saved[1]
             if proposal.missing:
                 st.warning("; ".join(proposal.missing))
-                return
+                if not proposal.question:
+                    return
             st.markdown("**Suggested workspace**")
             st.write(units[proposal.unit - 1])
             st.code(proposal.question, language=None)
@@ -530,18 +616,48 @@ class AssistantPanel:
                 "Check this mathematical model against the original question before opening it."
             )
             if st.button("Confirm model and open solver", key="om_global_open"):
-                unit = proposal.unit
-                st.session_state["om_routed_proposal"] = proposal
-                st.session_state["nav_unit"] = units[unit - 1]
-                st.session_state[f"u{unit}_workspace"] = "Numerical Solver"
-                if unit == 2:
-                    st.session_state["u2_pending_question"] = proposal.question
-                elif unit == 3:
-                    st.session_state["u3_question"] = proposal.question
-                    st.session_state["u3_input"] = "Natural language"
-                    st.session_state.pop("u3_analysis", None)
-                    st.session_state.pop("u3_completed", None)
-                else:
-                    st.session_state[f"u{unit}_routed_question"] = proposal.question
-                    st.session_state[f"u{unit}_mode"] = "Natural language"
+                AssistantPanel.apply_route(st, units, proposal)
                 st.session_state.pop("om_global_proposal", None)
+
+    # // Function Name : offer_route
+    # // Description   : Offer a confirmed workspace switch without changing the input.
+    # // Author        : Aditya Bhaskar Sanap
+    @staticmethod
+    def offer_route(st, question, unit, key, proposal=None):
+        target = proposal.unit if proposal else QuestionAssistant.suggest_unit(question, unit)
+        if target is None or target == unit:
+            return
+        labels = {
+            2: "Single Variable Optimization Methods (includes direct search)",
+            3: "Gradient-Based Methods",
+            4: "Graphical Optimization",
+            5: "Linear Programming Methods",
+        }
+        st.info("This question fits Unit " + str(target) + ": " + labels[target] + ".")
+        if proposal:
+            st.code(proposal.question, language=None)
+        if st.button(f"Open Unit {target} with this question", key=key + "_route"):
+            st.session_state["om_pending_route"] = proposal or Interpretation(
+                question, (), unit=target, source_question=question
+            )
+            st.rerun()
+
+    # // Function Name : apply_route
+    # // Description   : Install a confirmed question before the navigation widget is created.
+    # // Author        : Aditya Bhaskar Sanap
+    @staticmethod
+    def apply_route(st, units, proposal):
+        unit = proposal.unit
+        st.session_state["om_routed_proposal"] = proposal
+        st.session_state["nav_unit"] = units[unit - 1]
+        st.session_state[f"u{unit}_workspace"] = "Numerical Solver"
+        if unit == 2:
+            st.session_state["u2_pending_question"] = proposal.question
+        elif unit == 3:
+            st.session_state["u3_question"] = proposal.question
+            st.session_state["u3_input"] = "Natural language"
+            st.session_state.pop("u3_analysis", None)
+            st.session_state.pop("u3_completed", None)
+        else:
+            st.session_state[f"u{unit}_routed_question"] = proposal.question
+            st.session_state[f"u{unit}_mode"] = "Natural language"

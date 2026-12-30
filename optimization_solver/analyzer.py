@@ -106,7 +106,11 @@ class QuestionParameters:
     # // Date          : 27/12/2026
     @classmethod
     def extract(cls, text):
-        q = text.replace("−", "-").replace("–", "-").replace("₀", "0")
+        q = (
+            text.replace("−", "-")
+            .replace("–", "-")
+            .translate(str.maketrans("₀₁₂₃₄₅₆₇₈₉", "0123456789"))
+        )
         p = {}
         interval_patterns = (
             rf"\[\s*({NUM})\s*,\s*({NUM})\s*\]",
@@ -124,22 +128,49 @@ class QuestionParameters:
             p["lower"], p["upper"] = intervals.pop()
             if not all(math.isfinite(p[k]) for k in ("lower", "upper")):
                 raise ValueError("Search bounds must be finite.")
-        for key, pattern in {
+        # A bracketing increment is delta; a coordinate-search starting step is alpha.
+        # Distinguish a generic step size from an explicit reduction.
+        direct = bool(
+            set(MethodIntent.requests(q, 2)) & {"hooke_jeeves", "univariate_search"}
+        ) or (
+            not intervals
+            and "lower" not in p
+            and bool(
+                re.search(
+                    r"initial (?:point|guess)|starting (?:from|point|at)|\bx_?0\b", q, re.I
+                )
+            )
+        )
+        patterns = {
             "tolerance": r"tolerance|precision|accuracy|epsilon|ε",
-            "delta": r"step (?:size )?(?:increment|reduction)|step size|delta|δ",
+            "delta": r"step[ -](?:size[ -])?(?:increment|reduction|decrement|update(?: parameter)?)|delta|δ",
             "alpha": r"alpha|α",
             "ratio": r"ratio",
-        }.items():
-            m = re.search(r"(?:" + pattern + r")\s*(?:=|of|is|:)??\s*(" + NUM + r")", q, re.I)
-            if m:
-                p[key] = float(m[1])
+        }
+        step_key = "alpha" if direct else "delta"
+        patterns[
+            step_key
+        ] += r"|(?:initial\s+)?step[ -]size(?!\s+(?:increment|reduction|decrement|update))"
+        for key, pattern in patterns.items():
+            found = {
+                float(m[1])
+                for m in re.finditer(
+                    r"(?<![\w])(?:" + pattern + r")\s*(?:=|of|is|:)?\s*(" + NUM + r")",
+                    q,
+                    re.I,
+                )
+            }
+            if len(found) > 1:
+                raise ValueError(f"Conflicting {key} values; specify one value.")
+            if found:
+                p[key] = found.pop()
                 if key == "tolerance" and cls.relative_tolerance(q):
                     p[key] /= 100
         count = cls.iteration_budget(q)
         if count is not None:
             p["max_iterations"] = count
         m = re.search(
-            r"(?:initial (?:guess|(?:solution )?point)|starting (?:point|at)|\bx_?0\b)"
+            r"(?:initial (?:guess|(?:solution )?point|solution)|starting (?:point|at|from)|start(?:ing)? from|\bx_?0\b)"
             r"\s*(?:=|:|of|is)?\s*(\([^)]*\)|" + NUM + r")",
             q,
             re.I,
@@ -157,7 +188,61 @@ class QuestionParameters:
                     p["initial"] = values[0] if len(values) == 1 else values
             else:
                 p["initial"] = float(raw)
+        # The numerical engine uses sorted variable names. Respect the order explicitly
+        # declared in f(v,d) when assigning an initial tuple.
+        declared = cls.declared_variables(q)
+        if len(declared) > 1 and isinstance(p.get("initial"), tuple):
+            if len(p["initial"]) == len(declared):
+                by_name = dict(zip(declared, p["initial"]))
+                p["initial"] = tuple(by_name[name] for name in sorted(declared))
         return p
+
+    # // Function Name : declared_variables
+    # // Description   : Read explicit function argument names in the supplied order.
+    # // Author        : Aditya Bhaskar Sanap
+    @staticmethod
+    def declared_variables(text):
+        match = re.search(r"\b(?:f|g|h)\s*\(([^)]*)\)\s*=", text, re.I)
+        if not match:
+            return ()
+        names = tuple(name.strip() for name in match[1].split(","))
+        if not all(re.fullmatch(r"[A-Za-z][A-Za-z0-9_]{0,31}", name) for name in names):
+            return ()
+        if len(set(names)) != len(names):
+            raise ValueError("Function arguments must be distinct.")
+        return names
+
+    # // Function Name : normalize_expression
+    # // Description   : Expand unambiguous implicit products of explicitly declared variables.
+    # // Author        : Aditya Bhaskar Sanap
+    @classmethod
+    def normalize_expression(cls, source, declared=()):
+        source = source.translate(str.maketrans("₀₁₂₃₄₅₆₇₈₉", "0123456789"))
+        source = re.sub(r"(?<=\d)\s*(?=(?![eE][+-]?\d)[A-Za-z(])", "*", source)
+        # Do not split the digit suffix of a variable or scientific notation.
+        source = re.sub(r"(?<=\))\s*(?=[A-Za-z(\d])", "*", source)
+        if len(declared) > 1:
+            names = sorted(declared, key=lambda name: (-len(name), name))
+            alternatives = "|".join(map(re.escape, names))
+
+            def expand(match):
+                token = match[0]
+                if token in names or token in ExpressionParser.FUNCTIONS:
+                    return token
+                if re.fullmatch(r"(?:" + alternatives + r"){2,}", token):
+                    parts = re.findall(alternatives, token)
+                    # When names share prefixes, require an unambiguous segmentation.
+                    if "".join(parts) == token and all(
+                        not other.startswith(name)
+                        for name in names
+                        for other in names
+                        if other != name
+                    ):
+                        return "*".join(parts)
+                return token
+
+            source = re.sub(r"[A-Za-z][A-Za-z0-9_]*", expand, source)
+        return source
 
 
 @dataclass
@@ -348,6 +433,7 @@ class OptimizationAnalyzer:
             .replace("³", "**3")
             .replace("π", "pi")
             .replace("^", "**")
+            .translate(str.maketrans("₀₁₂₃₄₅₆₇₈₉", "0123456789"))
         )
         # "Maximum iterations" is a stopping control, not maximization.
         intent = re.search(
@@ -381,16 +467,26 @@ class OptimizationAnalyzer:
             .strip()
             .rstrip(".")
         )
-        source = re.sub(r"(?<=\d)\s*(?=(?![eE][+-]?\d)[A-Za-z(])", "*", source)
-        source = re.sub(r"(?<=\))\s*(?=[A-Za-z(\d])", "*", source)
+        declared = QuestionParameters.declared_variables(q)
+        source = QuestionParameters.normalize_expression(source, declared)
         parser = ExpressionParser()
         expr = parser.parse(source)
         variables = tuple(sorted(s.name for s in expr.free_symbols))
+        if len(declared) > 1 and set(declared) != set(variables):
+            raise ValueError(
+                "Objective variables do not match the declared function arguments."
+            )
         if not variables:
             raise ValueError("Objective must contain a variable.")
         p = QuestionParameters.extract(q)
         methods = MethodIntent.requests(q, 2)
         r = AnalysisResult(source, goal, variables, None, p)
+        if len(declared) > 1 and declared != variables and "initial" in p:
+            r.warnings.append(
+                "Initial coordinates matched to declared argument order; results use "
+                + ", ".join(variables)
+                + "."
+            )
         if goal == "unknown":
             r.missing.append("Specify minimize or maximize.")
         if len(methods) > 1:

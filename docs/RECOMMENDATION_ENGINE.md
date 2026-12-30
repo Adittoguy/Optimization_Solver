@@ -84,3 +84,39 @@ Run from the repository root:
 ```bash
 python -m unittest discover -s tests -v
 ```
+
+
+## Question-acceptance hotfix (2026-12-31)
+
+- Chapter 1 remains the learning and modeling workspace. The question assistant can
+  route to a numerical workspace (Units 2–5).
+- Chapter 2: “starting from”, “initial step size” and “step reduction” are separate
+  inputs. For bracketing the increment is delta; for direct coordinate search
+  the initial step is alpha and the reduction is delta. Missing numeric
+  controls are shown as prerequisites, not silently invented. Declaration order
+  in f(v,d) is respected when assigning coordinates; the existing engine and
+  report use alphabetical order, so (2,1) in v,d becomes (d=1,v=2).
+- Chapter 3: derivative-free requests are offered a transfer to Chapter 2.
+  Declared coordinate names are supported in analytical gradient problems;
+  the existing default tolerance and iteration limit are explicitly disclosed
+  if neither is specified.
+- Chapters 4–5: common equation normalization supports Unicode subscript
+  variables and implicit products, with existing constraint and linearity
+  validation. The solver does not silently drop constraints to fit another
+  chapter. Unit 5 retains its nonnegative-variable convention.
+- Section 2.3.1–2 of the reference uses the alpha step-size criterion. The
+  previously documented safeguarded direct-search variant repeats improving
+  sweeps at the same alpha, reduces it additively on no strict improvement,
+  clamps the final reduction to epsilon, and checks for progress at that
+  final step. Consequently an early optimum candidate is not grounds to skip
+  later sweeps. The printed schedule and this implementation are not identical;
+  this hotfix does not change the algorithm or claim exact iteration parity.
+- An AI response is not authoritative when a local equation and controls can
+  be parsed. User-confirmed transcriptions are still necessary for ambiguous
+  word problems; the live provider must be checked separately from mocked tests.
+
+Example: minimize (v−4)^2 + 3(d−2)^2 + vd + 10 starting at (v,d)=(2,1).
+The exact stationary minimum is (36/11,16/11) with objective 178/11
+(the Hessian is positive definite). The derivative-free workspace needs
+alpha, delta and epsilon. With user-supplied 0.5, 0.1, 0.01, both direct
+methods obtain approximately (v=3.28,d=1.45) and 16.1819.
