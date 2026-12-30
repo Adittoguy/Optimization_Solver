@@ -175,9 +175,6 @@ def render_problem_summary(st, analysis, digits=6):
                 )
             except ValueError:
                 st.write(name.capitalize() + " derivative:", value)
-    with st.expander("Developer details"):
-        st.write(a.reason)
-        record_table(st, a.parameters, digits)
 
 
 # //////////////////////////////////////////////////////////////
@@ -479,8 +476,8 @@ def render_solver(st):
         or st.session_state.completed[2][0].analysis.method != selected_method
     ):
         if comparison_figure is not None:
-            with st.expander("Additional method comparison graph"):
-                st.plotly_chart(comparison_figure, width="stretch")
+            st.subheader("Method comparison graph")
+            st.plotly_chart(comparison_figure, width="stretch")
         return
     solved_question, digits, (run, files, warnings) = st.session_state.completed
     a, r = run.analysis, run.result
@@ -588,22 +585,25 @@ def render_solver(st):
             except (ValueError, ImportError) as exc:
                 st.info(f"Interactive view unavailable: {exc}")
         if comparison_figure is not None:
-            with st.expander("Additional method comparison graph"):
-                st.plotly_chart(comparison_figure, width="stretch")
+            st.subheader("Method comparison graph")
+            st.plotly_chart(comparison_figure, width="stretch")
         for warning in warnings:
             st.warning(warning)
-        with st.expander("Static graphs & downloads"):
-            for name, data in files.items():
-                if name.endswith(".png"):
-                    st.image(data, caption=name)
-                    st.download_button(
-                        "Download " + name, data, file_name=name, key="graph_" + name
-                    )
-            if not any(n.endswith(".png") for n in files):
-                st.info("No static graphs generated for this run.")
     with exports_tab:
+        st.subheader("Reports")
         for name, data in files.items():
-            st.download_button("Download " + name, data, file_name=name, key="download_" + name)
+            if not name.endswith(".png"):
+                st.download_button(
+                    "Download " + name, data, file_name=name, key="download_" + name
+                )
+        static_graphs = [(name, data) for name, data in files.items() if name.endswith(".png")]
+        if static_graphs:
+            st.subheader("Static graphs")
+            for name, data in static_graphs:
+                st.image(data, caption=name)
+                st.download_button(
+                    "Download " + name, data, file_name=name, key="download_" + name
+                )
 
 
 if __name__ == "__main__":

@@ -492,7 +492,7 @@ class RecommendationEngine:
         return labels.get(reason, reason)
 
     # // Function Name : render
-    # // Description   : Present a compact table with optional full evidence.
+    # // Description   : Present a single table with suitability evidence.
     # // Input         : Streamlit module, recommendations
     # // Output        : None
     # // Author        : Aditya Bhaskar Sanap
@@ -506,7 +506,7 @@ class RecommendationEngine:
         rows = sorted(rows, key=lambda r: order.index(r.status))
         records = []
         for row in rows:
-            reason = self.compact_reason(row)
+            reason = row.reason
             if row.missing and row.status != "Not applicable":
                 reason += "; needs " + ", ".join(row.missing)
             records.append({"Method": row.name, "Status": row.status, "Reason": reason})
@@ -526,8 +526,3 @@ class RecommendationEngine:
         st.caption(
             "Suitability-based recommendation; actual performance is measured separately."
         )
-        with st.expander("Detailed reasoning"):
-            for row in rows:
-                st.markdown("**" + row.name + "** — " + row.reason)
-                if row.missing:
-                    st.caption("Required inputs: " + ", ".join(row.missing))

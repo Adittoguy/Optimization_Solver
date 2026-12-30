@@ -1,11 +1,10 @@
 """Presentation-only mathematical dashboard for Streamlit."""
 
-from dataclasses import asdict
 import numpy as np
 import sympy as sp
 import plotly.graph_objects as go
 from .number_formatter import format_value
-from .ui_components import compact_figure, record_table
+from .ui_components import compact_figure
 from .expression_parser import ExpressionParser
 
 
@@ -40,7 +39,7 @@ class AnalysisDashboard:
         return fig
 
     # // Function Name : render
-    # // Description   : Display equations, properties, graphs and developer details.
+    # // Description   : Display equations, mathematical properties and graphs.
     # // Input         : st, profile, bounds
     # // Output        : None
     # // Author        : Aditya Bhaskar Sanap
@@ -160,5 +159,3 @@ class AnalysisDashboard:
             st.latex(sp.latex(h[0, 0] if len(xs) == 1 else h))
             for note in profile.notes:
                 st.caption(note)
-        with st.expander("Developer details"):
-            record_table(st, asdict(profile), digits)

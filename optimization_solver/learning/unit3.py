@@ -3,7 +3,7 @@
 from ..workspace_ui import WorkspaceUI
 from .gradient_labs import GradientLabs
 from .gradient_dashboard import GradientDashboard
-from .unit3_content import SOURCE, TOPICS, EXERCISES, TABLE_COLUMNS, DISCREPANCIES, EXAMPLES
+from .unit3_content import SOURCE, TOPICS, EXERCISES, TABLE_COLUMNS, EXAMPLES
 
 
 class UnitThreeLab:
@@ -24,9 +24,6 @@ class UnitThreeLab:
         )
         if mode == "Numerical Solver":
             GradientDashboard().render(st)
-            with st.expander("Mathematical clarifications"):
-                for page, note in DISCREPANCIES:
-                    st.write(f"Page {page}: {note}")
             return
         if mode == "Examples & Exercises":
             self.exercises(st)
@@ -68,9 +65,6 @@ class UnitThreeLab:
             st.info(
                 "Use Numerical Solver to solve and compare the methods, or Examples & Exercises for practice."
             )
-        with st.expander("Mathematical clarifications"):
-            for page, note in DISCREPANCIES:
-                st.write(f"Page {page}: {note}")
 
     # // Function Name : exercises
     # // Description   : Render Chapter 3 content.
@@ -101,9 +95,7 @@ class UnitThreeLab:
                 "They identify and classify stationary step sizes; compare admissible candidates to select an improving step.",
             ),
         )
-        for title, answer in answers:
-            with st.expander(title):
-                st.write(answer)
+        st.table([{"Question": title, "Answer": answer} for title, answer in answers])
         quiz = (
             ("A unimodal function has one local optimum, also global.", True),
             ("A multimodal function has several local optima.", True),

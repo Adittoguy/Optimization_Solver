@@ -269,23 +269,27 @@ class UnitTwoLab:
             "2.2: For a 20 × 10 sheet, cut squares of side x from each corner. The box volume is:"
         )
         st.latex(r"V=x(20-2x)(10-2x),\quad 0<x\le5")
-        for i, (title, (question, note)) in enumerate(self.EXERCISES.items()):
-            with st.expander(title):
-                st.code(question, language=None)
-                st.caption(note)
-                st.button(
-                    "Load into Numerical Solver",
-                    key=f"u2_ex_load_{i}",
-                    on_click=self.load,
-                    args=(st, question),
-                )
+        exercise_titles = tuple(self.EXERCISES)
+        title = st.selectbox("Exercise", exercise_titles, key="u2_exercise_choice")
+        index = exercise_titles.index(title)
+        question, note = self.EXERCISES[title]
+        st.code(question, language=None)
+        st.caption(note)
+        st.button(
+            "Load exercise into Numerical Solver",
+            key=f"u2_ex_load_{index}",
+            on_click=self.load,
+            args=(st, question),
+        )
         st.subheader("Worked examples and practice")
-        for i, (title, question) in enumerate(examples.items()):
-            with st.expander(title):
-                st.code(question, language=None)
-                st.button(
-                    "Load into Numerical Solver",
-                    key=f"u2_worked_load_{i}",
-                    on_click=self.load,
-                    args=(st, question),
-                )
+        example_titles = tuple(examples)
+        title = st.selectbox("Worked example", example_titles, key="u2_worked_choice")
+        index = example_titles.index(title)
+        question = examples[title]
+        st.code(question, language=None)
+        st.button(
+            "Load example into Numerical Solver",
+            key=f"u2_worked_load_{index}",
+            on_click=self.load,
+            args=(st, question),
+        )

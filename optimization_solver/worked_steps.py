@@ -311,13 +311,13 @@ class WorkedSteps:
         )
 
     # // Function Name : tableau_history
-    # // Description   : Display every recorded tableau and pivot without hiding phase changes.
+    # // Description   : Display the complete iteration summary and one selectable full tableau with pivot data.
     # // Author        : Aditya Bhaskar Sanap
     # // Input         : st, history
     # // Output        : See return value and docstring.
     # // Date          : 26/12/2026
     @staticmethod
-    def tableau_history(st, history):
+    def tableau_history(st, history, key="tableau_history"):
         st.subheader("Iteration table")
         st.dataframe(
             pd.DataFrame(
@@ -336,22 +336,27 @@ class WorkedSteps:
             hide_index=True,
             width="stretch",
         )
-        for i, row in enumerate(history):
-            with st.expander(f"Tableau {i+1} — Phase {row['phase']}", expanded=False):
-                st.dataframe(
-                    display_frame(
-                        pd.DataFrame(
-                            row["tableau"],
-                            index=row["basis"] + ["Objective"],
-                            columns=row["names"] + ["RHS"],
-                        )
-                    )
+        if not history:
+            return
+        step = (
+            st.slider("Inspect tableau", 1, len(history), 1, key=key) if len(history) > 1 else 1
+        )
+        row = history[step - 1]
+        st.markdown(f"**Tableau {step} — Phase {row['phase']}**")
+        st.dataframe(
+            display_frame(
+                pd.DataFrame(
+                    row["tableau"],
+                    index=row["basis"] + ["Objective"],
+                    columns=row["names"] + ["RHS"],
                 )
-                if "pivot" in row:
-                    st.caption("Minimum ratio test")
-                    st.table(
-                        [
-                            {"Basic variable": name, "Ratio": format_value(value)}
-                            for name, value in row["ratios"].items()
-                        ]
-                    )
+            )
+        )
+        if "pivot" in row:
+            st.caption("Minimum ratio test")
+            st.table(
+                [
+                    {"Basic variable": name, "Ratio": format_value(value)}
+                    for name, value in row["ratios"].items()
+                ]
+            )

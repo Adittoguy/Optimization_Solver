@@ -203,11 +203,11 @@ class UnitFiveLab:
                         ]
                     )
                 )
-            with st.expander("Basic solutions"):
-                try:
-                    st.dataframe(display_frame(pd.DataFrame(model.basic_solutions())))
-                except ValueError as exc:
-                    st.info(str(exc))
+            st.subheader("Basic solutions")
+            try:
+                st.dataframe(display_frame(pd.DataFrame(model.basic_solutions())))
+            except ValueError as exc:
+                st.info(str(exc))
         with tabs[1]:
             if any(r["phase"] == "I" for r in result["history"]):
                 st.info(
@@ -221,7 +221,7 @@ class UnitFiveLab:
                 st.subheader("Independent Simplex check")
             else:
                 WorkedSteps.simplex(st, result["history"])
-            WorkedSteps.tableau_history(st, result["history"])
+            WorkedSteps.tableau_history(st, result["history"], key="u5_tableau_history")
         with tabs[2]:
             if len(c) == 2:
                 st.subheader("Graphical workspace")

@@ -53,13 +53,26 @@ class HarmonizationTests(unittest.TestCase):
             with self.subTest(title=title):
                 run = OptimizationEngine().solve(question)
                 self.assertTrue(run.result.converged, run.result.message)
-        st = Mock()
-        st.radio.return_value = "Choose"
-        st.expander.side_effect = lambda *a, **kw: nullcontext()
-        UnitTwoLab().exercises(st, EXAMPLES)
-        self.assertEqual(st.button.call_count, len(UnitTwoLab.EXERCISES) + len(EXAMPLES))
-        keys = [c.kwargs["key"] for c in st.button.call_args_list]
-        self.assertEqual(len(keys), len(set(keys)))
+        # The library now displays one selected exercise and worked example at a time.
+        # Verify every original question is still selectable and loads the exact input.
+        titles = tuple(UnitTwoLab.EXERCISES)
+        examples = tuple(EXAMPLES)
+        for index in range(max(len(titles), len(examples))):
+            exercise_index = index % len(titles)
+            example_index = index % len(examples)
+            st = Mock()
+            st.radio.return_value = "Choose"
+            st.selectbox.side_effect = [titles[exercise_index], examples[example_index]]
+            UnitTwoLab().exercises(st, EXAMPLES)
+            self.assertEqual(st.button.call_count, 2)
+            calls = st.button.call_args_list
+            self.assertEqual(calls[0].kwargs["key"], f"u2_ex_load_{exercise_index}")
+            self.assertEqual(
+                calls[0].kwargs["args"][1], UnitTwoLab.EXERCISES[titles[exercise_index]][0]
+            )
+            self.assertEqual(calls[1].kwargs["key"], f"u2_worked_load_{example_index}")
+            self.assertEqual(calls[1].kwargs["args"][1], EXAMPLES[examples[example_index]])
+            st.expander.assert_not_called()
 
     # // Function Name : test_load
     # // Description   : Verify callback queues input and switches workspace.
@@ -119,7 +132,7 @@ class HarmonizationTests(unittest.TestCase):
                         ["Analysis", "Iterations", "Graphs", "Downloads"]
                     )
                     self.assertEqual(st.download_button.call_count, 3 if graphs else 2)
-                    st.expander.assert_called_once_with("Developer details")
+                    st.expander.assert_not_called()
                     for call in st.plotly_chart.call_args_list:
                         call.args[0].to_json()
 

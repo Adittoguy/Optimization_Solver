@@ -1,5 +1,12 @@
 # Changelog
 
+## Presentation cleanup — 2026-12-31
+
+- Remove developer-only detail panels and separate mathematical clarification expanders from student-facing workspaces; retain the mathematical corrections in the supporting content and documentation.
+- Show method explanations and basic solutions inline, consolidate example selection and recorded Simplex tableau navigation, and remove duplicate graph/download panels.
+- Keep only functional advanced settings and the optional question-assistant expander. Preserve numerical methods, examples, worked steps, warnings, interactive graphs and downloads.
+- Add UI regression coverage across all five units and check that every recorded tableau remains accessible.
+
 ## Copied mathematical notation and optional gradient stopping controls — 2026-12-31
 
 - Accept common copied LaTeX math delimiters, indexed variables, simple numeric exponent braces, multiplication and inequality notation in the numerical question workspaces.

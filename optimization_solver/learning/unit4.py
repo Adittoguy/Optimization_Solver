@@ -305,7 +305,7 @@ class UnitFourLab:
         with iterations:
             if simplex is not None:
                 WorkedSteps.simplex(st, simplex["history"])
-                WorkedSteps.tableau_history(st, simplex["history"])
+                WorkedSteps.tableau_history(st, simplex["history"], key="u4_tableau_history")
             else:
                 WorkedSteps.graphical(st, p, r)
             st.subheader("Candidate table")

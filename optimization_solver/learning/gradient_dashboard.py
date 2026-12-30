@@ -248,15 +248,6 @@ class GradientDashboard:
             st.markdown("**Derivatives**")
             st.latex(r"\nabla f=" + sp.latex(original.gradient))
             st.latex("H=" + sp.latex(sp.hessian(original.expression, original.variables)))
-            with st.expander("Developer details"):
-                st.code(str(original.expression), language=None)
-                st.table(
-                    [
-                        {"Parameter": "Converged", "Value": str(r["converged"])},
-                        {"Parameter": "Updates", "Value": str(len(r["rows"]))},
-                        {"Parameter": "Effective objective", "Value": str(p.expression)},
-                    ]
-                )
         frame = solver.table(r, sign)
         with iterations_tab:
             st.subheader("First iteration — worked solution")
