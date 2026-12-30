@@ -20,7 +20,13 @@ class LearningTests(unittest.TestCase):
         st = Mock()
         st.session_state = {"question": "saved", "u1_point": 2.0}
         solver = Mock()
-        with patch("optimization_solver.learning.navigation.UnitOneLab") as lab:
+        with (
+            patch(
+                "optimization_solver.question_assistant.QuestionAssistant.configured",
+                return_value=False,
+            ),
+            patch("optimization_solver.learning.navigation.UnitOneLab") as lab,
+        ):
             st.sidebar.radio.return_value = UnitNavigation.UNITS[0]
             UnitNavigation().render(st, solver)
             lab.return_value.render.assert_called_once_with(st)

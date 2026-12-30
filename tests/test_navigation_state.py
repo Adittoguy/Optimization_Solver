@@ -1,7 +1,7 @@
 """Regression for read-only Streamlit widget state."""
 
 import unittest
-from unittest.mock import Mock, patch
+from unittest.mock import MagicMock, Mock, patch
 from optimization_solver.learning.navigation import UnitNavigation
 
 
@@ -59,6 +59,10 @@ class NavigationStateTests(unittest.TestCase):
             u3_completed=("saved",),
         )
         with (
+            patch(
+                "optimization_solver.question_assistant.QuestionAssistant.configured",
+                return_value=False,
+            ),
             patch("optimization_solver.learning.navigation.UnitThreeLab"),
             patch("optimization_solver.learning.navigation.UnitOneLab"),
         ):
@@ -67,3 +71,31 @@ class NavigationStateTests(unittest.TestCase):
                 UnitNavigation().render(st, Mock())
         self.assertEqual(st.session_state["u3_question"], "saved")
         self.assertEqual(st.session_state["u3_completed"], ("saved",))
+
+    # // Function Name : test_configured_and_unconfigured_navigation
+    # // Description   : Verify that both assistant configurations retain navigation and never contact a provider on render.
+    # // Author        : Aditya Bhaskar Sanap
+    def test_configured_and_unconfigured_navigation(self):
+        from optimization_solver.question_assistant import QuestionAssistant
+
+        for configured in (False, True):
+            with self.subTest(configured=configured):
+                st = Mock()
+                st.session_state = {"question": "saved"}
+                st.sidebar.expander.return_value = MagicMock()
+                st.text_area.return_value = ""
+                st.button.return_value = False
+                st.sidebar.radio.return_value = UnitNavigation.UNITS[1]
+                solver = Mock()
+                with (
+                    patch.object(QuestionAssistant, "configured", return_value=configured),
+                    patch.object(QuestionAssistant, "interpret") as interpret,
+                ):
+                    UnitNavigation().render(st, solver)
+                solver.assert_called_once_with(st)
+                interpret.assert_not_called()
+                self.assertEqual(st.session_state["question"], "saved")
+                if configured:
+                    st.sidebar.expander.assert_called_once_with("Question assistant")
+                else:
+                    st.sidebar.expander.assert_not_called()

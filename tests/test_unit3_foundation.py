@@ -35,7 +35,13 @@ class UnitThreeTests(unittest.TestCase):
         st.session_state = {"u3_topic": "Exercise 3"}
         st.sidebar.radio.return_value = UnitNavigation.UNITS[2]
         solver = Mock()
-        with patch("optimization_solver.learning.navigation.UnitThreeLab") as lab:
+        with (
+            patch(
+                "optimization_solver.question_assistant.QuestionAssistant.configured",
+                return_value=False,
+            ),
+            patch("optimization_solver.learning.navigation.UnitThreeLab") as lab,
+        ):
             UnitNavigation().render(st, solver)
             lab.return_value.render.assert_called_once_with(st)
         solver.assert_not_called()

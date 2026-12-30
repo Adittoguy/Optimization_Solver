@@ -1,5 +1,11 @@
 # Changelog
 
+## Configuration-independent navigation tests — 2026-12-31
+
+- Isolate lightweight mock navigation tests from the developer's optional live LLM configuration.
+- Test navigation with the assistant both enabled and disabled, including retention of saved questions and no provider call on ordinary render.
+- No production solver, UI or API configuration changes.
+
 ## Question acceptance and recovery hotfix — 2026-12-31
 
 - Recognize ordinary starting-coordinate wording, separate initial step size (alpha) from additive reduction (delta), and preserve declared coordinate order and unambiguous implicit products.
