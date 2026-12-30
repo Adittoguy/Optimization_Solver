@@ -4,6 +4,7 @@ import re
 import numpy as np
 from .number_formatter import format_value
 from .method_intent import MethodIntent
+from .analyzer import QuestionParameters
 from .stopping import StoppingCriteria
 import sympy as sp
 from .constrained import ConstrainedProblem, GraphicalSolver
@@ -23,7 +24,7 @@ class LPIntegration:
     def from_question(question):
         """Accept explicit objective and constraints, not arbitrary word problems."""
         question, _ = MethodIntent.strip_instruction(question, 5)
-        question = question.translate(str.maketrans("₀₁₂₃₄₅₆₇₈₉", "0123456789"))
+        question = QuestionParameters.normalize_notation(question)
         names = sorted(
             set(re.findall(r"(?<![A-Za-z_])x[1-9][0-9]*\b", question)), key=lambda n: int(n[1:])
         )

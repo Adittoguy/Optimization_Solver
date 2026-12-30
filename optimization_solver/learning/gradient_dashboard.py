@@ -92,7 +92,11 @@ class GradientDashboard:
                         "Variables",
                         "Initial point",
                         "Tolerance",
-                        "Maximum iterations",
+                        (
+                            "Maximum iterations (default safety limit)"
+                            if request.get("default_limit")
+                            else "Maximum iterations"
+                        ),
                     ],
                     "Value": [
                         request["goal"].capitalize(),

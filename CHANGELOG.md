@@ -1,5 +1,13 @@
 # Changelog
 
+## Copied mathematical notation and optional gradient stopping controls — 2026-12-31
+
+- Accept common copied LaTeX math delimiters, indexed variables, simple numeric exponent braces, multiplication and inequality notation in the numerical question workspaces.
+- Recognize natural gradient-question punctuation, the phrase "with a tolerance of", and standalone trailing method-recommendation requests.
+- Treat a supplied positive gradient tolerance as sufficient without a user-specified iteration limit; label the existing 40-iteration cap as a default safety limit.
+- Reject unsupported restrictions and conflicting controls; do not clear unrelated missing information or change supplied stopping values in AI proposals.
+- Add unit and real Streamlit tests reproducing the reported question and a provider's erroneous missing-iteration response.
+
 ## Configuration-independent navigation tests — 2026-12-31
 
 - Isolate lightweight mock navigation tests from the developer's optional live LLM configuration.

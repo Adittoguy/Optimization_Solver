@@ -74,7 +74,13 @@ class ConstrainedProblem:
 
         rows = []
         for line in constraints.splitlines():
-            line = line.strip().replace("≤", "<=").replace("≥", ">=").replace("==", "=")
+            line = (
+                QuestionParameters.normalize_notation(line)
+                .strip()
+                .replace("≤", "<=")
+                .replace("≥", ">=")
+                .replace("==", "=")
+            )
             if not line:
                 continue
             # Expand textbook x1,x2 >= 0 and chained bounds.
@@ -106,7 +112,9 @@ class ConstrainedProblem:
     @classmethod
     def from_question(cls, question, variables="x1,x2"):
         """Read a mathematical question with explicit objective and constraint lines."""
-        question = question.translate(str.maketrans("₀₁₂₃₄₅₆₇₈₉", "0123456789"))
+        question = QuestionParameters.strip_recommendation_request(
+            QuestionParameters.normalize_notation(question)
+        )
         match = re.fullmatch(
             r"\s*(minimize|maximize|minimise|maximise)\s+(.+?)\s*(?:subject to|s\.t\.)\s*(.+)",
             question,

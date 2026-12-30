@@ -59,8 +59,12 @@ class QuestionAssistant:
         "Include supplied alpha, delta, ratio, maximum iterations, explicit derivative-free requirements and explicitly requested method. "
         "No general constraints. Use the original function argument order and actual variable names. For coordinate search, initial step size is alpha and step reduction is delta. Keep derivative-free restrictions.",
         3: "Minimize/Maximize f(x) = polynomial with initial point (a,b) "
-        "and accuracy epsilon for N iterations. Preserve decision variable names and their coordinate order. "
-        "Omit accuracy or iteration limit only if not supplied. Append using Steepest Descent Method or using Conjugate Gradient Method only if explicitly requested. No constraints.",
+        "and accuracy epsilon OR for N iterations; include both only if both are supplied. "
+        "A positive tolerance alone is sufficient: the solver has an internal safety limit. "
+        "Never list iteration count or limit as missing when tolerance is supplied. "
+        "If only a fixed iteration count is supplied, tolerance is not required. "
+        "Preserve decision variable names and their coordinate order. "
+        "Append using Steepest Descent Method or using Conjugate Gradient Method only if explicitly requested. No constraints.",
         4: "Minimize/Maximize expression\nSubject to\nconstraint per line. "
         "Use x1,x2; include all bounds. Only degree <= 2.",
         5: "Minimize/Maximize linear expression\nSubject to\nconstraint per line. "
@@ -298,7 +302,11 @@ class QuestionAssistant:
                 unit=target,
                 source_question=question,
             )
-        if target in (2, 3) and re.search(r"subject to|such that|[<>≤≥]", question, re.I):
+        if target in (2, 3) and re.search(
+            r"subject to|such that|[<>≤≥]",
+            QuestionParameters.normalize_notation(question),
+            re.I,
+        ):
             return Interpretation(
                 "",
                 (),
@@ -328,6 +336,19 @@ class QuestionAssistant:
                     target,
                     question,
                 )
+        if (
+            target == 3
+            and missing
+            and self._gradient_missing_control_only(question, proposed, missing)
+        ):
+            # The student still reviews the proposed formulation; the redundant stopping
+            # control is not required when the other control is explicitly supplied.
+            return Interpretation(
+                proposed.strip(),
+                tuple(dict.fromkeys(methods)),
+                unit=3,
+                source_question=question,
+            )
         if missing:
             return Interpretation("", (), tuple(missing), target, question)
         return Interpretation(
@@ -336,6 +357,30 @@ class QuestionAssistant:
             unit=target,
             source_question=question,
         )
+
+    # // Function Name : _gradient_missing_control_only
+    # // Description   : Ignore a provider's spurious request for the unused stopping control.
+    # // Author        : Aditya Bhaskar Sanap
+    @staticmethod
+    def _gradient_missing_control_only(source, proposed, missing):
+        from .learning.gradient_solver import GradientSolver
+
+        try:
+            supplied = QuestionParameters.extract(source)
+            model = GradientSolver().parse(proposed)
+        except (ValueError, TypeError, ArithmeticError, NotImplementedError):
+            return False
+        if "tolerance" in supplied and "max_iterations" not in supplied:
+            if model["epsilon"] != supplied["tolerance"] or not model["default_limit"]:
+                return False
+            pattern = r"(?:maximum\s+iterations?|iteration\s+(?:limit|count)|number\s+of\s+iterations?)(?:\s+N)?"
+        elif "max_iterations" in supplied and "tolerance" not in supplied:
+            if model["epsilon"] is not None or model["limit"] != supplied["max_iterations"]:
+                return False
+            pattern = r"(?:tolerance|accuracy|epsilon|ε)(?:\s+(?:value|epsilon|ε))?"
+        else:
+            return False
+        return all(re.fullmatch(pattern, item.strip(), re.I) for item in missing)
 
     # // Function Name : _partial_scalar
     # // Description   : Validate a partial scalar/direct-search model without assigning controls.
@@ -355,7 +400,8 @@ class QuestionAssistant:
     def suggest_unit(question, current=None):
         from .method_intent import MethodIntent
 
-        constrained = bool(re.search(r"subject to|such that|[<>≤≥]", question or "", re.I))
+        normalized = QuestionParameters.normalize_notation(question or "")
+        constrained = bool(re.search(r"subject to|such that|[<>≤≥]", normalized, re.I))
         if constrained:
             explicit = MethodIntent.requested(question, 4)
             if explicit == "Simplex":
@@ -381,6 +427,10 @@ class QuestionAssistant:
                     controls = QuestionParameters.extract(question)
                     if "alpha" in controls or "delta" in controls:
                         return 2
+                    if current in (None, 4, 5) and QuestionAssistant._locally_complete(
+                        question, 3
+                    ):
+                        return 3
             except (ValueError, TypeError, ArithmeticError, NotImplementedError):
                 pass
         return None

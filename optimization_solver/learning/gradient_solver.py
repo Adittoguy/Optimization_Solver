@@ -6,7 +6,7 @@ import sympy as sp
 import pandas as pd
 from .gradient import GradientProblem
 from ..method_intent import MethodIntent
-from ..analyzer import QuestionParameters
+from ..analyzer import NUM, QuestionParameters
 from .unit3_content import TABLE_COLUMNS
 
 
@@ -31,6 +31,8 @@ class GradientSolver:
     # // Date          : 05/12/2026
     def parse(self, question):
         """Parse a complete supported question without silently dropping constraints."""
+        question = QuestionParameters.normalize_notation(question)
+        question = QuestionParameters.strip_recommendation_request(question)
         derivative_free = MethodIntent.derivative_free(question)
         if derivative_free:
             raise ValueError(
@@ -41,7 +43,6 @@ class GradientSolver:
             raise ValueError(
                 "Gradient methods do not enforce general constraints. Use the constrained workspace."
             )
-        question = question.translate(str.maketrans("₀₁₂₃₄₅₆₇₈₉", "0123456789"))
         if explicit:
             alias = MethodIntent.ALIASES[3][explicit]
             question = re.sub(
@@ -53,8 +54,8 @@ class GradientSolver:
                 flags=re.I,
             )
         match = re.fullmatch(
-            r"\s*(minimi[sz]e|maximi[sz]e)\s+(?:f\([^)]*\)\s*=\s*)?(.+?)"
-            r"\s+(?:(?:with|starting from|from)\s+(?:the\s+)?"
+            r"\s*(minimi[sz]e|maximi[sz]e)\s+(?:the\s+)?(?:function\s+)?(?:f\([^)]*\)\s*=\s*)?(.+?)"
+            r"\s*[,;]?\s+(?:(?:with|starting from|from)\s+(?:(?:the|an?)\s+)?"
             r"(?:initial\s+(?:solution\s+)?(?:point|guess)\s*(?:of|=|:)?\s*)?"
             r"|(?:starting point|starting at|start from|x_?0)\s*(?:=|:)?\s*)"
             r"\(([^()]*)\)\s*[,;]?\s*(.*)",
@@ -71,13 +72,15 @@ class GradientSolver:
         names = declared if len(declared) == len(point) and declared != ("x",) else None
         if len(declared) > 1 and names is None:
             raise ValueError("Initial coordinates must match the declared function arguments.")
-        source = QuestionParameters.normalize_expression(source, declared)
+        source = QuestionParameters.normalize_expression(source.rstrip(",; "), declared)
         eps, limit = 0.09, 40
         seen = set()
         while tail.strip():
             tail = tail.strip().lstrip(",;").strip()
+            if not tail:
+                break
             m = re.match(
-                r"(?:and\s+)?(?:accuracy|tolerance|epsilon|ε)\s*(?:=|of|is|:)?\s*(\d*\.?\d+(?:e[+-]?\d+)?)\b",
+                rf"(?:and\s+)?(?:with\s+)?(?:(?:a|the)\s+)?(?:accuracy|tolerance|epsilon|ε)\s*(?:=|of|is|:)?\s*({NUM})(?=$|[\s,;.])",
                 tail,
                 re.I,
             )
@@ -113,6 +116,7 @@ class GradientSolver:
             goal="minimize" if goal.lower().startswith("min") else "maximize",
             method=explicit,
             default_accuracy=not seen,
+            default_limit="limit" not in seen,
         )
 
     # // Function Name : analyze

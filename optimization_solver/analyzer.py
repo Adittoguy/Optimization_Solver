@@ -49,6 +49,57 @@ class QuestionParameters:
         )
     )
 
+    # // Function Name : normalize_notation
+    # // Description   : Normalize common copied mathematical notation without interpreting arbitrary LaTeX.
+    # // Author        : Aditya Bhaskar Sanap
+    @staticmethod
+    def normalize_notation(text):
+        text = text.translate(str.maketrans("₀₁₂₃₄₅₆₇₈₉", "0123456789"))
+        text = text.replace("−", "-").replace("–", "-").replace("×", "*").replace("÷", "/")
+        # Remove paired math delimiters, not ordinary mathematical parentheses or brackets.
+        text = re.sub(r"\\\((.*?)\\\)", r"\1", text, flags=re.S)
+        text = re.sub(r"\\\[(.*?)\\\]", r"\1", text, flags=re.S)
+        text = re.sub(r"\\(?:left|right)(?=\s*[\[\]()])", "", text)
+        # x_1 and x_{1} are standard representations of x1. Keep other names intact.
+        text = re.sub(
+            r"(?<![A-Za-z_])x_(?:\{(\d+)\}|(\d+))(?![A-Za-z0-9_])",
+            lambda m: "x" + (m[1] or m[2]),
+            text,
+        )
+        text = re.sub(r"\^\{([+-]?\d+)\}", r"^(\1)", text)
+        commands = {
+            "cdot": "*",
+            "times": "*",
+            "div": "/",
+            "epsilon": "ε",
+            "varepsilon": "ε",
+            "alpha": "α",
+            "delta": "δ",
+            "le": "<=",
+            "leq": "<=",
+            "ge": ">=",
+            "geq": ">=",
+        }
+        return re.sub(
+            r"\\([A-Za-z]+)",
+            lambda m: commands.get(m[1], m[0]),
+            text,
+        )
+
+    # // Function Name : strip_recommendation_request
+    # // Description   : Remove only a standalone trailing request for method recommendations.
+    # // Author        : Aditya Bhaskar Sanap
+    @staticmethod
+    def strip_recommendation_request(text):
+        return re.sub(
+            r"(?:[.?!;]\s*|,\s*|\s+)(?:please\s+)?recommend\s+"
+            r"(?:the\s+)?(?:(?:most\s+suitable|best|suitable|appropriate)\s+)?"
+            r"(?:optimization\s+)?methods?(?:\s+for\s+this\s+(?:question|problem))?\s*[.?!]?\s*$",
+            "",
+            text,
+            flags=re.I,
+        ).strip()
+
     # // Function Name : iteration_budget
     # // Description   : Extract a numeric or spelled-out iteration count.
     # // Input         : text
@@ -57,6 +108,7 @@ class QuestionParameters:
     # // Date          : 27/12/2026
     @classmethod
     def iteration_budget(cls, text):
+        text = cls.normalize_notation(text)
         words = "|".join(cls.WORDS)
         ones = "|".join(tuple(cls.WORDS)[1:10])
         tens = "|".join(cls.TENS)
@@ -88,6 +140,7 @@ class QuestionParameters:
     # // Author        : Aditya Bhaskar Sanap
     @staticmethod
     def relative_tolerance(text):
+        text = QuestionParameters.normalize_notation(text)
         return bool(
             re.search(
                 r"(?:tolerance|precision|accuracy|epsilon|ε)\s*(?:=|of|is|:)?\s*"
@@ -106,11 +159,7 @@ class QuestionParameters:
     # // Date          : 27/12/2026
     @classmethod
     def extract(cls, text):
-        q = (
-            text.replace("−", "-")
-            .replace("–", "-")
-            .translate(str.maketrans("₀₁₂₃₄₅₆₇₈₉", "0123456789"))
-        )
+        q = cls.normalize_notation(text)
         p = {}
         interval_patterns = (
             rf"\[\s*({NUM})\s*,\s*({NUM})\s*\]",
@@ -202,6 +251,7 @@ class QuestionParameters:
     # // Author        : Aditya Bhaskar Sanap
     @staticmethod
     def declared_variables(text):
+        text = QuestionParameters.normalize_notation(text)
         match = re.search(r"\b(?:f|g|h)\s*\(([^)]*)\)\s*=", text, re.I)
         if not match:
             return ()
@@ -217,7 +267,7 @@ class QuestionParameters:
     # // Author        : Aditya Bhaskar Sanap
     @classmethod
     def normalize_expression(cls, source, declared=()):
-        source = source.translate(str.maketrans("₀₁₂₃₄₅₆₇₈₉", "0123456789"))
+        source = cls.normalize_notation(source)
         source = re.sub(r"(?<=\d)\s*(?=(?![eE][+-]?\d)[A-Za-z(])", "*", source)
         # Do not split the digit suffix of a variable or scientific notation.
         source = re.sub(r"(?<=\))\s*(?=[A-Za-z(\d])", "*", source)
@@ -424,16 +474,11 @@ class OptimizationAnalyzer:
         if not isinstance(question, str) or not question.strip():
             raise ValueError("Enter a mathematical question.")
         q = (
-            question.strip()
-            .replace("−", "-")
-            .replace("–", "-")
-            .replace("×", "*")
-            .replace("÷", "/")
+            QuestionParameters.normalize_notation(question.strip())
             .replace("²", "**2")
             .replace("³", "**3")
             .replace("π", "pi")
             .replace("^", "**")
-            .translate(str.maketrans("₀₁₂₃₄₅₆₇₈₉", "0123456789"))
         )
         # "Maximum iterations" is a stopping control, not maximization.
         intent = re.search(
