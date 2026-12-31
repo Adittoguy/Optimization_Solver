@@ -58,6 +58,9 @@ class RecommendationEngine:
         bounds = (p["lower"], p["upper"]) if bounded else None
         if r.constraints:
             raise ValueError("; ".join(r.missing) or "General constraints are not supported.")
+        if r.trial_bracket_error:
+            # Named trial guesses are not arbitrary bounds for a different optimizer.
+            raise ValueError(r.trial_bracket_error)
         profile = FunctionAnalyzer().analyze(r.expression, r.goal, bounds)
         n = len(profile.variables)
         parser = ExpressionParser()

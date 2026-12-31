@@ -306,9 +306,12 @@ class QuestionAssistant:
         if target == 2 and self._partial_scalar(question):
             # Preserve the original expression, domain and supplied controls even
             # when another numerical control is missing.
+            scalar = OptimizationAnalyzer().analyze(question, _rank=False)
+            issues = (scalar.trial_bracket_error,) if scalar.trial_bracket_error else ()
             return Interpretation(
                 question.strip(),
                 tuple(dict.fromkeys(methods)),
+                issues,
                 unit=2,
                 source_question=question,
             )

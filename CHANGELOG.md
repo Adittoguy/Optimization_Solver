@@ -1,5 +1,13 @@
 # Changelog
 
+## Named engineering questions and Secant precondition diagnostics — 2026-12-31
+
+- Recognize named scalar objectives such as C(q), named initial trial pairs such as q₀ and q₁, and limited LaTeX spacing/connectors used in copied engineering questions.
+- Preserve the validated domain, stopping controls and original starting guesses even if AI proposes different values.
+- Report the actual derivative signs when named Secant trials do not bracket the required stationary point. Do not treat an invalid pair as arbitrary search bounds for another method.
+- Preserve the bracketed Secant algorithm of Section 2.2.3; unrestricted two-point Secant is not introduced.
+- Add regressions for the reported water-pump cost question, a corrected bracket, AI preservation and real Streamlit solve gating.
+
 ## Scalar-domain question acceptance and automatic recommendations — 2026-12-31
 
 - Accept common brace-delimited LaTeX fractions (including nested fractions) in supported mathematical expressions and recognize two separately named scalar starting guesses as the search bracket.

@@ -60,6 +60,10 @@ class QuestionParameters:
         text = re.sub(r"\\\((.*?)\\\)", r"\1", text, flags=re.S)
         text = re.sub(r"\\\[(.*?)\\\]", r"\1", text, flags=re.S)
         text = re.sub(r"\\(?:left|right)(?=\s*[\[\]()])", "", text)
+        # Recognize only spacing commands and simple connecting words, not arbitrary
+        # LaTeX text or mathematical commands that could change a model.
+        text = re.sub(r"\\(?:quad|qquad)(?![A-Za-z])", " ", text)
+        text = re.sub(r"\\text\{\s*(for|where|subject to)\s*\}", r" \1 ", text, flags=re.I)
         # x_1 and x_{1} are standard representations of x1. Keep other names intact.
         text = re.sub(
             r"(?<![A-Za-z_])x_(?:\{(\d+)\}|(\d+))(?![A-Za-z0-9_])",
@@ -172,12 +176,14 @@ class QuestionParameters:
     @classmethod
     def secant_guesses(cls, text):
         q = cls.normalize_notation(text)
-        if len(cls.declared_variables(q)) > 1:
+        variables = cls.declared_variables(q)
+        if len(variables) > 1:
             return None
+        name = re.escape(variables[0] if variables else "x")
         match = re.search(
-            rf"\b(?:initial|starting)\s+(?:guesses|points)\s*(?:are|of|:)?\s*"
-            rf"\(?\s*x0\s*=\s*({NUM})\s*\)?\s*(?:,\s*(?:and\s+)?|and\s+)"
-            rf"\(?\s*x1\s*=\s*({NUM})(?![\w.])\s*\)?",
+            rf"\b(?:initial|starting)\s+(?:trial\s+)?(?:guesses|points)\s*(?:are|of|:)?\s*"
+            rf"\(?\s*{name}(?:0|_0|_\{{0\}})\s*=\s*({NUM})\s*\)?\s*(?:,\s*(?:and\s+)?|and\s+)"
+            rf"\(?\s*{name}(?:1|_1|_\{{1\}})\s*=\s*({NUM})(?![\w.])\s*\)?",
             q,
             re.I,
         )
@@ -376,7 +382,7 @@ class QuestionParameters:
     @staticmethod
     def declared_variables(text):
         text = QuestionParameters.normalize_notation(text)
-        match = re.search(r"\b(?:f|g|h)\s*\(([^)]*)\)\s*=", text, re.I)
+        match = re.search(r"\b[A-Za-z]\s*\(([^)]*)\)\s*=(?!=)", text, re.I)
         if not match:
             return ()
         names = tuple(name.strip() for name in match[1].split(","))
@@ -434,6 +440,7 @@ class AnalysisResult:
     derivatives: dict = field(default_factory=dict)
     reason: str = ""
     domain: tuple = ()
+    trial_bracket_error: str = ""
 
     # // ////////////////////////////////////////////////////////////
     # // Function Name   : ready
@@ -460,7 +467,17 @@ class MethodSelector:
     # // Author          : Aditya Bhaskar Sanap
     # // Date            : 01/12/2026
     # // ////////////////////////////////////////////////////////////
-    def select(self, result, parser, expr, requested, bracket_only, derivative_free):
+    def select(
+        self,
+        result,
+        parser,
+        expr,
+        requested,
+        bracket_only,
+        derivative_free,
+        *,
+        named_secant_trials=False,
+    ):
         """Populate selection, required parameters and mathematical checks."""
         p = result.parameters
         n = len(result.variables)
@@ -468,6 +485,7 @@ class MethodSelector:
         bracket = ("fixed_bracketing", "variable_bracketing")
         bounded = bracket + ("golden_section", "interval_halving", "bisection", "secant")
         sign_ok = False
+        ga = gb = None
         newton_ok = False
         if n == 1:
             s = next(iter(expr.free_symbols))
@@ -522,13 +540,27 @@ class MethodSelector:
             if key not in p:
                 result.missing.append(key)
         if (
-            method in ("bisection", "secant")
+            (method in ("bisection", "secant") or named_secant_trials)
             and all(k in p for k in ("lower", "upper"))
             and not sign_ok
         ):
-            result.missing.append(
-                "Valid negative-to-positive derivative bracket for transformed objective."
-            )
+            if named_secant_trials:
+                message = (
+                    "Secant starting guesses do not bracket the required stationary point. "
+                    "Supply two trial points with a negative-to-positive derivative crossing for "
+                    "minimization (positive-to-negative for maximization)."
+                )
+                if ga is not None and gb is not None:
+                    message = (
+                        f"Derivative at {p['lower']:g} = {sign * ga:g}; "
+                        f"at {p['upper']:g} = {sign * gb:g}. " + message
+                    )
+                result.trial_bracket_error = message
+                result.missing.append(message)
+            else:
+                result.missing.append(
+                    "Valid negative-to-positive derivative bracket for transformed objective."
+                )
         if method == "newton_raphson" and "initial" in p and not newton_ok:
             result.missing.append(
                 "Initial point with finite derivatives and positive transformed curvature."
@@ -621,7 +653,7 @@ class OptimizationAnalyzer:
         start = re.search(
             r"\b(?:minimi[sz]e|maximi[sz]e)\s+(?:the\s+)?(?:function\s+)?", q, re.I
         )
-        eq = re.search(r"\b(?:f|g|h)\s*\([^)]*\)\s*=\s*", q, re.I)
+        eq = re.search(r"\b[A-Za-z]\s*\([^)]*\)\s*=(?!=)\s*", q, re.I)
         if not (start or eq):
             raise ValueError(
                 "Use Minimize/Maximize followed by an expression or f(x) = expression."
@@ -642,7 +674,11 @@ class OptimizationAnalyzer:
         parser = ExpressionParser()
         expr = parser.parse(source)
         variables = tuple(sorted(s.name for s in expr.free_symbols))
-        if len(declared) > 1 and set(declared) != set(variables):
+        if (
+            declared
+            and set(declared) != set(variables)
+            and not (declared == ("x",) and len(variables) > 1)
+        ):
             raise ValueError(
                 "Objective variables do not match the declared function arguments."
             )
@@ -697,6 +733,8 @@ class OptimizationAnalyzer:
             method_override or (methods[0] if methods else None),
             MethodIntent.bracket_task(q),
             MethodIntent.derivative_free(q),
+            named_secant_trials="secant" in methods
+            and QuestionParameters.secant_guesses(q) is not None,
         )
         if MethodIntent.derivative_residual(q) and r.method not in (
             "bisection",
