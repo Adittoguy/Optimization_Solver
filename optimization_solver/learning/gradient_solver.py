@@ -46,21 +46,21 @@ class GradientSolver:
         if explicit:
             alias = MethodIntent.ALIASES[3][explicit]
             question = re.sub(
-                r"\s+(?:using|by|via|with)\s+(?:the\s+)?(?:"
+                r"\s+(?:using|use|apply|by|via|with)\s+(?:the\s+)?(?:"
                 + alias
-                + r")(?:\s+method)?(?=\s+(?:with\s+initial|starting from|starting at|starting point|from))",
+                + r")(?:\s+method)?(?=\s*[,;.]?\s+(?:with\s+initial|starting\s+from|starting\s+at|starting\s+point|start\s+from|from))",
                 "",
                 question,
                 flags=re.I,
             )
         match = re.fullmatch(
             r"\s*(minimi[sz]e|maximi[sz]e)\s+(?:the\s+)?(?:function\s+)?(?:f\([^)]*\)\s*=\s*)?(.+?)"
-            r"\s*[,;]?\s+(?:(?:with|starting from|from)\s+(?:(?:the|an?)\s+)?"
+            r"\s*[,;.]?\s+(?:(?:with|starting from|from)\s+(?:(?:the|an?)\s+)?"
             r"(?:initial\s+(?:solution\s+)?(?:point|guess)\s*(?:of|=|:)?\s*)?"
             r"|(?:starting point|starting at|start from|x_?0)\s*(?:=|:)?\s*)"
-            r"\(([^()]*)\)\s*[,;]?\s*(.*)",
+            r"\(([^()]*)\)\s*[,;.]?\s*(.*)",
             question.strip().rstrip("."),
-            re.I,
+            re.I | re.S,
         )
         if not match:
             raise ValueError(
@@ -75,8 +75,9 @@ class GradientSolver:
         source = QuestionParameters.normalize_expression(source.rstrip(",; "), declared)
         eps, limit = 0.09, 40
         seen = set()
+        count_token = QuestionParameters.iteration_count_token()
         while tail.strip():
-            tail = tail.strip().lstrip(",;").strip()
+            tail = tail.strip().lstrip(",;.").strip()
             if not tail:
                 break
             m = re.match(
@@ -90,10 +91,18 @@ class GradientSolver:
                 tail = tail[m.end() :]
                 continue
             m = re.match(
-                r"(?:and\s+)?(?:for\s+|performing\s+|maximum\s+)?([\w-]+(?:[ -][a-z]+)?)\s+iterations?\b",
+                rf"(?:and\s+)?(?:(?:for|with|perform(?:ing)?|run|carry\s+out|complete)\s+)?"
+                rf"(?:(?:exactly|maximum(?:\s+of)?)\s+)?({count_token})\s+iterations?\b",
                 tail,
                 re.I,
             )
+            if not m:
+                m = re.match(
+                    rf"(?:and\s+)?(?:with\s+)?(?:max(?:imum)?\s+iterations?|iteration\s+limit|number\s+of\s+iterations)"
+                    rf"\s*(?:=|of|is|:)?\s*({count_token})(?=$|[\s,;.])",
+                    tail,
+                    re.I,
+                )
             if m and "limit" not in seen:
                 limit = QuestionParameters.iteration_budget(m[1] + " iterations")
                 if type(limit) is not int:
@@ -189,18 +198,14 @@ class GradientSolver:
                     for m in self.METHODS
                 ]
         preferred = explicit or (
-            self.METHODS[0]
-            if already_stationary or one_step or not definite
-            else self.METHODS[1]
+            self.METHODS[0] if already_stationary or one_step or not definite else self.METHODS[1]
         )
         rows = []
         for i, method in enumerate(self.METHODS):
             if definite:
                 status = "Recommended" if method == preferred else "Applicable"
                 if already_stationary:
-                    detail = (
-                        "Initial gradient criterion already satisfied; no update is needed."
-                    )
+                    detail = "Initial gradient criterion already satisfied; no update is needed."
                 elif one_step:
                     detail = "Initial gradient is a Hessian eigenvector; exact line search reaches the minimum in one update. Both methods start identically."
                 elif i:
@@ -241,9 +246,7 @@ class GradientSolver:
         effective = (
             p
             if sign == 1
-            else GradientProblem(
-                str(-p.expression), len(p.variables), tuple(map(str, p.variables))
-            )
+            else GradientProblem(str(-p.expression), len(p.variables), tuple(map(str, p.variables)))
         )
         result = (
             effective.steepest(request["point"], request["epsilon"], request["limit"])

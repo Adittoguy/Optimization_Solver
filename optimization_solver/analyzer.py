@@ -119,6 +119,16 @@ class QuestionParameters:
             flags=re.I,
         ).strip()
 
+    # // Function Name : iteration_count_token
+    # // Description   : Share the supported numeric and spelled-out count grammar.
+    # // Author        : Aditya Bhaskar Sanap
+    @classmethod
+    def iteration_count_token(cls):
+        words = "|".join(cls.WORDS)
+        ones = "|".join(tuple(cls.WORDS)[1:10])
+        tens = "|".join(cls.TENS)
+        return rf"(?:{NUM}|(?:{tens})(?:[- ](?:{ones}))?|(?:{words}))"
+
     # // Function Name : iteration_budget
     # // Description   : Extract a numeric or spelled-out iteration count.
     # // Input         : text
@@ -128,10 +138,7 @@ class QuestionParameters:
     @classmethod
     def iteration_budget(cls, text):
         text = cls.normalize_notation(text)
-        words = "|".join(cls.WORDS)
-        ones = "|".join(tuple(cls.WORDS)[1:10])
-        tens = "|".join(cls.TENS)
-        token = rf"(?:{NUM}|(?:{tens})(?:[- ](?:{ones}))?|(?:{words}))"
+        token = cls.iteration_count_token()
         patterns = (
             rf"\b(?:max(?:imum)?[\s_]+iterations?|iteration limit|number of iterations)\s*(?:=|of|is|:)?\s*({token})(?![\w.])",
             rf"(?<![\w.])({token})\s+iterations?\b",
@@ -162,9 +169,7 @@ class QuestionParameters:
         text = QuestionParameters.normalize_notation(text)
         return bool(
             re.search(
-                r"(?:tolerance|precision|accuracy|epsilon|ε)\s*(?:=|of|is|:)?\s*"
-                + NUM
-                + r"\s*%",
+                r"(?:tolerance|precision|accuracy|epsilon|ε)\s*(?:=|of|is|:)?\s*" + NUM + r"\s*%",
                 text,
                 re.I,
             )
@@ -237,9 +242,7 @@ class QuestionParameters:
         if cls.has_restrictions(remainder) or re.search(
             rf"(?<![\w]){name}\s*(?:=|!=|≠)", remainder
         ):
-            raise ValueError(
-                "Additional restrictions cannot be enforced by this scalar solver."
-            )
+            raise ValueError("Additional restrictions cannot be enforced by this scalar solver.")
         terms = []
         reverse = {"<": ">", "<=": ">=", ">": "<", ">=": "<="}
         for condition in re.split(r"\s+and\s+|\s*,\s*", clause, flags=re.I):
@@ -253,9 +256,7 @@ class QuestionParameters:
                 elif right == variable and re.fullmatch(NUM, left, re.I):
                     value, op = float(left), reverse[op]
                 else:
-                    raise ValueError(
-                        "Only numeric bounds on the decision variable are supported."
-                    )
+                    raise ValueError("Only numeric bounds on the decision variable are supported.")
                 if not math.isfinite(value):
                     raise ValueError("Domain bounds must be finite numbers.")
                 terms.append((op, value))
@@ -309,15 +310,11 @@ class QuestionParameters:
                 raise ValueError("Search bounds must be finite.")
         # A bracketing increment is delta; a coordinate-search starting step is alpha.
         # Distinguish a generic step size from an explicit reduction.
-        direct = bool(
-            set(MethodIntent.requests(q, 2)) & {"hooke_jeeves", "univariate_search"}
-        ) or (
+        direct = bool(set(MethodIntent.requests(q, 2)) & {"hooke_jeeves", "univariate_search"}) or (
             not intervals
             and "lower" not in p
             and bool(
-                re.search(
-                    r"initial (?:point|guess)|starting (?:from|point|at)|\bx_?0\b", q, re.I
-                )
+                re.search(r"initial (?:point|guess)|starting (?:from|point|at)|\bx_?0\b", q, re.I)
             )
         )
         patterns = {
@@ -530,9 +527,7 @@ class MethodSelector:
         if n != 1 and method not in direct:
             result.missing.append("Select a multivariable method.")
         required = ["lower", "upper"] if method in bounded else ["initial"]
-        budget_only = (
-            method in BUDGET_METHODS and "max_iterations" in p and "tolerance" not in p
-        )
+        budget_only = method in BUDGET_METHODS and "max_iterations" in p and "tolerance" not in p
         required += ["delta"] if method in bracket else ([] if budget_only else ["tolerance"])
         if method in direct:
             required += ["alpha", "delta"]
@@ -650,9 +645,7 @@ class OptimizationAnalyzer:
             if intent
             else "unknown"
         )
-        start = re.search(
-            r"\b(?:minimi[sz]e|maximi[sz]e)\s+(?:the\s+)?(?:function\s+)?", q, re.I
-        )
+        start = re.search(r"\b(?:minimi[sz]e|maximi[sz]e)\s+(?:the\s+)?(?:function\s+)?", q, re.I)
         eq = re.search(r"\b[A-Za-z]\s*\([^)]*\)\s*=(?!=)\s*", q, re.I)
         if not (start or eq):
             raise ValueError(
@@ -679,9 +672,7 @@ class OptimizationAnalyzer:
             and set(declared) != set(variables)
             and not (declared == ("x",) and len(variables) > 1)
         ):
-            raise ValueError(
-                "Objective variables do not match the declared function arguments."
-            )
+            raise ValueError("Objective variables do not match the declared function arguments.")
         if not variables:
             raise ValueError("Objective must contain a variable.")
         p = QuestionParameters.extract(q)
@@ -700,9 +691,7 @@ class OptimizationAnalyzer:
         if QuestionParameters.has_restrictions(q):
             try:
                 if len(variables) != 1:
-                    raise ValueError(
-                        "General constraints are not supported by current solvers."
-                    )
+                    raise ValueError("General constraints are not supported by current solvers.")
                 r.domain = QuestionParameters.scalar_domain(q, variables[0])
                 if not all(key in p for key in ("lower", "upper")):
                     raise ValueError(

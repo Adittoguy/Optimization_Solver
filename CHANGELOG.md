@@ -1,5 +1,11 @@
 # Changelog
 
+## Fixed-count gradient question acceptance — 2026-12-31
+
+- Accept ordinary iteration-count instructions, including “Perform exactly two iterations” and “with exactly two iterations,” with sentence punctuation and explicit gradient method instructions.
+- Preserve the requested method and fixed count from a locally complete original, and reject AI rewrites of narrative questions that alter a requested count or tolerance.
+- Verify the reported Steepest Descent question with exact rational arithmetic and both AI-mocked and manual Streamlit workflows. Numerical algorithms are unchanged.
+
 ## Named engineering questions and Secant precondition diagnostics — 2026-12-31
 
 - Recognize named scalar objectives such as C(q), named initial trial pairs such as q₀ and q₁, and limited LaTeX spacing/connectors used in copied engineering questions.
