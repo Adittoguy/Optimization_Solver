@@ -2,7 +2,7 @@
 
 **An interactive educational platform for numerical optimization and linear programming.**
 
-![Version](https://img.shields.io/badge/version-1.3.0-blue) ![Python](https://img.shields.io/badge/Python-3.10%2B-3776AB?logo=python&logoColor=white) ![Streamlit](https://img.shields.io/badge/UI-Streamlit-FF4B4B?logo=streamlit&logoColor=white)
+![Version](https://img.shields.io/badge/version-1.4.0-blue) ![Python](https://img.shields.io/badge/Python-3.10%2B-3776AB?logo=python&logoColor=white) ![Streamlit](https://img.shields.io/badge/UI-Streamlit-FF4B4B?logo=streamlit&logoColor=white)
 
 Developed by **Aditya Bhaskar Sanap**
 
@@ -64,7 +64,7 @@ python -m unittest discover -s tests -v
 python -m streamlit run app.py
 ```
 
-Open http://localhost:8501. On Windows activate with `.venv\\Scripts\\Activate.ps1` in PowerShell. Existing installations can reuse their environment.
+Open http://localhost:8501. On Windows activate with `.venv\Scripts\Activate.ps1` in PowerShell. Existing installations can reuse their environment.
 
 ## Try these problems
 
@@ -116,7 +116,7 @@ OM_LLM_MODEL = "YOUR_SUPPORTED_MODEL_NAME"
 OM_LLM_BASE_URL = "https://api.openai.com/v1"
 ```
 
-Never commit real API keys; `.streamlit/secrets.toml` is ignored. Choose a model that supports the protocol and JSON responses. The default URL is OpenAI's API endpoint, but no model or account is assumed.
+Never commit real API keys; `.streamlit/secrets.toml` and `.env` are ignored. The application does not automatically load arbitrary .env files; export variables in the launching shell. Prefer the hidden-input configuration in [Operations](docs/OPERATIONS.md) to avoid storing a real token in shell history. Choose a model that supports the protocol and JSON responses. The default URL is OpenAI's API endpoint, but no model or account is assumed.
 
 **Workflow:** submit a question explicitly → the model proposes a chapter, mathematical input and method preference (no answer) → the student reviews and confirms the model → local parsers and suitability checks independently rank eligible methods (the provider’s ordering cannot override the mathematical ranking) → the student chooses a method → deterministic algorithms perform every calculation. An unrecognized or unavailable AI response does not prevent manual solving. The LLM is never given solver tools, secrets, or execution privileges. It does not verify textbook fidelity or guarantee that its transcription preserves every condition: the review step is required.
 
@@ -166,7 +166,7 @@ Python, Streamlit, SymPy, NumPy, SciPy, Pandas, Plotly, Matplotlib, OpenPyXL and
 
 ## Validation and limitations
 
-The 1.2.0 baseline had 141 passing regression tests in this upgrade environment. The subsequent 1.3.0 changes and recommendation refinements were verified with the full regression suite, including deterministic worked-step, algebraic preset, ranked-method, mocked LLM, cross-unit question recovery and real Streamlit AppTest coverage. See [the upgrade notes](docs/WORKSPACE_UPGRADE.md) for test details and limitations.
+The accepted application and test code at commit `1c1ad6565045694396d61986ad79941f4e9c62a3` passed all **226 tests** both with mocked/configured AI and with AI unconfigured. The maintainer completed user acceptance on 31 December 2026. Version 1.4.0 freezes that exact code and updates release metadata and documentation; the previous regression results carry forward. See [release dossier](docs/RELEASE_V1_4_0.md) for evidence, scope, and limitations.
 
 - Convergence is not a general proof of global optimality.
 - The offline parser supports explicit mathematical templates. Optional AI normalization can misinterpret a word problem; always confirm its proposed equations and inputs. Unsupported problem classes remain unsupported.
@@ -182,4 +182,9 @@ A. J. Kulkarni, *Optimization Methods and Algorithms* (2025), Chapters 1–5, as
 
 ## Release
 
-Version **1.3.0** — 26 December 2026. See [CHANGELOG](CHANGELOG.md) and [upgrade notes](docs/WORKSPACE_UPGRADE.md). Deployment and live AI provider configuration are separate.
+Version **1.4.0** — 31 December 2026. Stable local educational release. Public deployment is deferred pending professor approval.
+
+- [Release dossier and acceptance evidence](docs/RELEASE_V1_4_0.md)
+- [Professor demonstration guide](docs/PROFESSOR_DEMO_GUIDE.md)
+- [Local operation, AI configuration and future deployment checklist](docs/OPERATIONS.md)
+- [CHANGELOG](CHANGELOG.md) and [v1.3.0 upgrade notes](docs/WORKSPACE_UPGRADE.md).

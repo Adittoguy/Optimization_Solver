@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.4.0 — 2026-12-31 — stable local release
+
+- Freeze the accepted five-unit application at commit `1c1ad6565045694396d61986ad79941f4e9c62a3`, including all improvements below since v1.3.0.
+- Carry forward the two accepted 226/226 regression runs (mocked/configured AI and no AI); user acceptance closed on 31 December.
+- Publish version metadata, release dossier, local-operation and secure configuration guidance, and a professor demonstration guide. Runtime Python, dependencies, mathematical algorithms and regression tests are unchanged.
+- Public deployment remains explicitly deferred until professor approval. This is an educational local release, not production-service certification.
+
 ## Constrained workspace input defaults — 2026-12-31
 
 - Default Units 4 and 5 to Natural language input; retain the structured equation fields as an explicit choice.
