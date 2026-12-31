@@ -254,6 +254,8 @@ class ProfessionalUIIntegrationTests(unittest.TestCase):
             self.assertEqual(radio.label, "Workspace")
             self.assertIn("Learn the Methods", radio.options)
         app.sidebar.radio(key="nav_unit").set_value(UnitNavigation.UNITS[4]).run()
+        self.assertEqual(app.radio(key="u5_mode").value, "Natural language")
+        app.radio(key="u5_mode").set_value("Structured input").run()
         self.assertIn("Objective expression", [w.label for w in app.text_input])
         self.assertIn("Constraints (one per line)", [w.label for w in app.text_area])
         app.sidebar.selectbox(key="u5_example").set_value("Simplex example 1").run()
@@ -270,6 +272,48 @@ class ProfessionalUIIntegrationTests(unittest.TestCase):
         objective.set_value("x1+x2").run()
         self.assertFalse(app.exception)
         self.assertFalse(app.tabs)
+
+    # // Function Name : test_graphical_and_lp_natural_language_defaults
+    # // Description   : Verify the default, manual input switch and corrected product-mix model.
+    # // Author        : Aditya Bhaskar Sanap
+    def test_graphical_and_lp_natural_language_defaults(self):
+        app = self.app()
+        for unit in (4, 5):
+            with self.subTest(unit=unit):
+                app.sidebar.radio(key="nav_unit").set_value(UnitNavigation.UNITS[unit - 1]).run()
+                self.assertFalse(app.exception)
+                radio_key = f"u{unit}_mode"
+                self.assertEqual(app.radio(key=radio_key).value, "Natural language")
+                self.assertIn("Optimization question", [w.label for w in app.text_area])
+                app.radio(key=radio_key).set_value("Structured input").run()
+                self.assertFalse(app.exception)
+                self.assertEqual(app.radio(key=radio_key).value, "Structured input")
+                self.assertIn("Objective expression", [w.label for w in app.text_input])
+                self.assertIn("Constraints (one per line)", [w.label for w in app.text_area])
+                app.radio(key=radio_key).set_value("Natural language").run()
+                self.assertFalse(app.exception)
+                self.assertIn("Optimization question", [w.label for w in app.text_area])
+                if unit == 4:
+                    next(w for w in app.text_area if w.label == "Optimization question").set_value(
+                        "Maximize 5*x1+4*x2\nSubject to\n" "6*x1+4*x2<=24\nx1+2*x2<=6\nx1,x2>=0"
+                    ).run()
+                    app.button(key="u4_solve").click().run()
+                    self.assertFalse(app.exception)
+                    self.assertAlmostEqual(app.session_state["u4_geo_model"][1].value, 21)
+                else:
+                    self.assertEqual(
+                        app.sidebar.selectbox(key="u5_example").value,
+                        "Product mix (§5.1, corrected)",
+                    )
+                    self.assertFalse(any("80% sales condition" in w.value for w in app.info))
+                    app.button(key="u5_solve").click().run()
+                    self.assertFalse(app.exception)
+                    self.assertFalse(any("80% sales condition" in w.value for w in app.info))
+                    _, model, result, _ = app.session_state["u5_result"]
+                    np.testing.assert_allclose(model.A[1], [-0.2, 0.8])
+                    self.assertEqual(model.b[1], 0)
+                    np.testing.assert_allclose(result["point"], [80, 20])
+                    self.assertAlmostEqual(result["objective"], 2600)
 
     # // Function Name : test_unit2_top_three_and_explicit_newton
     # // Description   : See function implementation.
@@ -355,9 +399,7 @@ class ProfessionalUIIntegrationTests(unittest.TestCase):
             ) as provider,
         ):
             app = self.app()
-            app.sidebar.text_area(key="om_global_question").set_value(
-                "Optimize production"
-            ).run()
+            app.sidebar.text_area(key="om_global_question").set_value("Optimize production").run()
             app.sidebar.button(key="om_global_interpret").click().run()
             self.assertFalse(app.exception)
             self.assertEqual(app.sidebar.radio(key="nav_unit").value, UnitNavigation.UNITS[0])

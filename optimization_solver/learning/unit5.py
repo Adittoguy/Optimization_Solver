@@ -94,10 +94,6 @@ class UnitFiveLab:
         if example not in EXAMPLES:
             return
         goal, c, A, b, senses = EXAMPLES[example]
-        if example.startswith("Product"):
-            st.info(
-                "The 80% sales condition gives −0.2x₁ + 0.8x₂ ≤ 0. The printed RHS 10 is inconsistent with the stated condition."
-            )
         if example.startswith("Exercise 1.5"):
             st.info(
                 "Minimize total mixture cost; cost per bag is a different objective and is ambiguous in the question."
@@ -116,7 +112,7 @@ class UnitFiveLab:
             st.session_state["u5_question_" + example] = routed
         st.subheader("Problem input")
         if "u5_mode" not in st.session_state:
-            st.session_state["u5_mode"] = "Structured input"
+            st.session_state["u5_mode"] = "Natural language"
         mode = st.radio(
             "Input mode",
             ["Natural language", "Structured input"],

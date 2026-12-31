@@ -202,7 +202,7 @@ class UnitFourLab:
             st.session_state["u4_q_" + example] = routed
         st.subheader("Problem input")
         if "u4_mode" not in st.session_state:
-            st.session_state["u4_mode"] = "Structured input"
+            st.session_state["u4_mode"] = "Natural language"
         mode = st.radio(
             "Input mode",
             ["Natural language", "Structured input"],

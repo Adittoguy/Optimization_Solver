@@ -1,5 +1,11 @@
 # Changelog
 
+## Constrained workspace input defaults — 2026-12-31
+
+- Default Units 4 and 5 to Natural language input; retain the structured equation fields as an explicit choice.
+- Remove the Unit 5 product-mix sales-condition banner. Keep the corrected model and the mathematical discrepancy register in the existing Chapter 5 audit documentation.
+- Verify both input modes and the unchanged product-mix optimum using Streamlit integration tests.
+
 ## Gradient method comparison controls — 2026-12-31
 
 - Give Unit 3 the same dedicated method comparison selection and button as Unit 2 instead of hiding comparison in the individual method dropdown.
