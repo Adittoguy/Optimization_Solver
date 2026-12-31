@@ -119,10 +119,12 @@ class SolverTests(unittest.TestCase):
         st.sidebar.checkbox.return_value = True
         st.radio.return_value = "Natural language"
         st.text_area.side_effect = lambda *a, **kw: st.session_state[kw["key"]]
-        st.button.return_value = True
-        st.selectbox.side_effect = lambda label, options, **kw: (
-            options[-1] if label == "Method to solve" else options[0]
+        st.button.side_effect = lambda label, **kw: label in (
+            "Analyze and recommend methods",
+            "Compare selected methods",
         )
+        st.selectbox.side_effect = lambda label, options, **kw: options[0]
+        st.multiselect.side_effect = lambda label, options, **kw: options
         GradientDashboard().render(st)
         st.error.assert_not_called()
         self.assertEqual(len(st.session_state["u3_completed"][2]), 2)

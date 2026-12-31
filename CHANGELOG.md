@@ -1,5 +1,11 @@
 # Changelog
 
+## Gradient method comparison controls — 2026-12-31
+
+- Give Unit 3 the same dedicated method comparison selection and button as Unit 2 instead of hiding comparison in the individual method dropdown.
+- Preselect both gradient methods when eligible, disable incomplete comparisons, and preserve explicitly requested individual methods, shared stopping controls, detailed results and charts.
+- Show the computed point alongside objective, iteration count, gradient length, stopping criterion and status; test the reported fixed-count example and stale-result handling in Streamlit.
+
 ## Fixed-count gradient question acceptance — 2026-12-31
 
 - Accept ordinary iteration-count instructions, including “Perform exactly two iterations” and “with exactly two iterations,” with sentence punctuation and explicit gradient method instructions.

@@ -175,3 +175,58 @@ class GradientExactIterationTests(unittest.TestCase):
                 self.assertEqual(tuple(result["point"]), (sp.Rational(3, 7), sp.Rational(3, 7)))
                 self.assertEqual(result["value"], sp.Rational(36, 49))
                 self.assertFalse(result["converged"])
+                # Comparison is visible separately from the requested single-method solve.
+                methods = app.selectbox(key="u3_method")
+                self.assertEqual(methods.options, list(GradientSolver.METHODS))
+                comparison = app.multiselect(key="u3_compare_methods")
+                self.assertEqual(comparison.options, list(GradientSolver.METHODS))
+                self.assertEqual(comparison.value, list(GradientSolver.METHODS))
+                self.assertFalse(app.button(key="u3_compare").disabled)
+                app.button(key="u3_compare").click().run()
+                self.assertFalse(app.exception)
+                self.assertFalse(app.error)
+                compared = app.session_state["u3_completed"][2]
+                self.assertEqual([entry[0] for entry in compared], list(GradientSolver.METHODS))
+                self.assertEqual([len(entry[2]["rows"]) for entry in compared], [2, 2])
+                self.assertEqual(compared[0][2]["value"], sp.Rational(36, 49))
+                self.assertEqual(tuple(compared[1][2]["point"]), (0, 0))
+                self.assertEqual(compared[1][2]["value"], 0)
+                self.assertTrue(any(w.value == "Method comparison" for w in app.subheader))
+                self.assertTrue(
+                    any(
+                        chart.proto.id.endswith("-u3_compare_chart")
+                        for chart in app.get("plotly_chart")
+                    )
+                )
+                self.assertEqual(app.selectbox(key="u3_method").value, self.METHOD)
+
+    # // Function Name : test_comparison_selection_and_state
+    # // Description   : Disable incomplete comparisons and prevent stale cross-question results.
+    # // Author        : Aditya Bhaskar Sanap
+    def test_comparison_selection_and_state(self):
+        from streamlit.testing.v1 import AppTest
+
+        with patch.dict("os.environ", {"OM_LLM_API_KEY": "", "OM_LLM_MODEL": ""}):
+            app = AppTest.from_file(
+                str(Path(__file__).resolve().parents[1] / "app.py"), default_timeout=60
+            ).run()
+            app.sidebar.radio(key="nav_unit").set_value(UnitNavigation.UNITS[2]).run()
+            app.text_area(key="u3_question").set_value(self.SOURCE).run()
+            app.button(key="u3_analyze").click().run()
+            app.button(key="u3_compare").click().run()
+            self.assertFalse(app.exception)
+            self.assertTrue(any(w.value == "Method comparison" for w in app.subheader))
+            app.multiselect(key="u3_compare_methods").set_value([self.METHOD]).run()
+            self.assertTrue(app.button(key="u3_compare").disabled)
+            self.assertFalse(any(w.value == "Method comparison" for w in app.subheader))
+            app.button(key="u3_solve").click().run()
+            self.assertFalse(app.exception)
+            self.assertEqual(len(app.session_state["u3_completed"][2]), 1)
+            app.text_area(key="u3_question").set_value(
+                "Minimize f(x1,x2)=-x1^2-x2^2 starting from (0,0) for 2 iterations"
+            ).run()
+            app.button(key="u3_analyze").click().run()
+            self.assertFalse(app.exception)
+            self.assertFalse(any(w.key == "u3_compare_methods" for w in app.multiselect))
+            self.assertFalse(any(w.key == "u3_compare" for w in app.button))
+            self.assertFalse(any(w.value == "Method comparison" for w in app.subheader))

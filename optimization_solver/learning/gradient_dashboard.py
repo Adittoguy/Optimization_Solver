@@ -11,6 +11,7 @@ from ..stopping import StoppingCriteria
 from .gradient_solver import GradientSolver
 from .gradient_labs import GradientLabs
 from optimization_solver.ui_components import display_frame, compact_figure
+from optimization_solver.number_formatter import format_value
 
 
 class GradientDashboard:
@@ -130,21 +131,46 @@ class GradientDashboard:
             )
         if not ranked:
             return
-        options = list(ranked) + (["Compare both methods"] if len(ranked) > 1 else [])
+        options = list(ranked)
         method = st.selectbox("Method to solve", options, key="u3_method")
-        if st.button("Solve optimization problem", key="u3_solve", type="primary"):
+        chosen = ()
+        compare = False
+        if len(options) > 1:
+            chosen = tuple(
+                st.multiselect(
+                    "Methods to compare",
+                    options,
+                    default=options,
+                    key="u3_compare_methods",
+                )
+            )
+            compare = st.button(
+                "Compare selected methods",
+                disabled=len(chosen) < 2,
+                key="u3_compare",
+            )
+        solve = st.button("Solve optimization problem", key="u3_solve", type="primary")
+        if solve or compare:
             try:
-                methods = tuple(ranked) if method == "Compare both methods" else (method,)
+                # Distinguish the independent actions while retaining the existing
+                # detailed results, graph and download rendering for both methods.
+                selection = chosen if compare else method
+                methods = chosen if compare else (method,)
+                if len(methods) < (2 if compare else 1) or any(m not in ranked for m in methods):
+                    raise ValueError("Select eligible methods before solving.")
                 st.session_state["u3_completed"] = (
                     question,
-                    method,
+                    selection,
                     [(m, *solver.solve(request, m)) for m in methods],
                 )
             except Exception as exc:
                 st.session_state.pop("u3_completed", None)
                 st.error(f"Solution unavailable: {exc}")
         saved = st.session_state.get("u3_completed")
-        if not saved or saved[:2] != (question, method):
+        if not saved or saved[0] != question:
+            return
+        selection = saved[1]
+        if selection != (chosen if isinstance(selection, tuple) else method):
             return
         runs = saved[2]
         if len(runs) > 1:
@@ -153,6 +179,7 @@ class GradientDashboard:
                 [
                     {
                         "Method": m,
+                        "Point": format_value(tuple(float(v) for v in r["point"]), 6),
                         "Iterations": len(r["rows"]),
                         "Objective": sign * float(r["value"]),
                         "Gradient length": r["norm"],
@@ -196,8 +223,6 @@ class GradientDashboard:
                 "Maximization is solved by minimizing −f. Analysis and graphs show f; iteration derivations use −f and table objective values refer to f."
             )
         cols = st.columns(3)
-        from optimization_solver.number_formatter import format_value
-
         cols[0].metric(
             "Estimated decision variables", format_value(tuple(float(v) for v in r["point"]), 6)
         )
@@ -287,15 +312,11 @@ class GradientDashboard:
                         r"\beta^{(k)}=\frac{\|c^{(k)}\|^2}{\|c^{(k-1)}\|^2}="
                         + sp.latex(row["beta"])
                     )
-                    st.latex(
-                        r"d^{(k)}=-c^{(k)}+\beta^{(k)}d^{(k-1)}=" + sp.latex(row["direction"])
-                    )
+                    st.latex(r"d^{(k)}=-c^{(k)}+\beta^{(k)}d^{(k-1)}=" + sp.latex(row["direction"]))
                 elif not cg:
                     st.write("Step 4: Determine direction.")
                     st.latex(r"d^{(k)}=-c^{(k)}=" + sp.latex(row["direction"]))
-                st.write(
-                    "Step 7: Analytical step size." if cg else "Step 5: Analytical step size."
-                )
+                st.write("Step 7: Analytical step size." if cg else "Step 5: Analytical step size.")
                 GradientLabs().line_details(st, p, row)
                 st.write(
                     "Step 8: Update point and counter."
