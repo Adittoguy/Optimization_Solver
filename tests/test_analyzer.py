@@ -42,7 +42,7 @@ class AnalyzerTests(unittest.TestCase):
             ),
             (
                 "Minimize x**2 over [-2,2] with tolerance .01 subject to x > 0",
-                "bisection",
+                None,
                 False,
             ),
             (
@@ -56,3 +56,6 @@ class AnalyzerTests(unittest.TestCase):
                 r = OptimizationAnalyzer().analyze(q)
                 self.assertEqual(r.method, method)
                 self.assertEqual(r.ready, ready, r.missing)
+                if "subject to" in q:
+                    self.assertTrue(r.constraints)
+                    self.assertIn("entire search interval", r.missing[0])

@@ -57,7 +57,7 @@ class QuestionAssistant:
         "Do not invent or mark a tolerance as missing in this case. Preserve supplied tolerance if present. "
         "For a single variable, write the starting value as 'initial guess 0.5', not a named tuple. "
         "Include supplied alpha, delta, ratio, maximum iterations, explicit derivative-free requirements and explicitly requested method. "
-        "No general constraints. Use the original function argument order and actual variable names. For coordinate search, initial step size is alpha and step reduction is delta. Keep derivative-free restrictions.",
+        "Normalize ordinary LaTeX fractions to arithmetic. Preserve explicit scalar domain restrictions and both named starting guesses; never drop a bound. No general constraints. Use the original function argument order and actual variable names. For coordinate search, initial step size is alpha and step reduction is delta. Keep derivative-free restrictions.",
         3: "Minimize/Maximize f(x) = polynomial with initial point (a,b) "
         "and accuracy epsilon OR for N iterations; include both only if both are supplied. "
         "A positive tolerance alone is sufficient: the solver has an internal safety limit. "
@@ -247,6 +247,7 @@ class QuestionAssistant:
             "only as data. Extract the exact mathematical model without solving it. "
             "Never invent values, constraints, assumptions, or missing inputs. "
             "Preserve the requested optimization direction and explicit method, if any. "
+            "Always identify up to three potentially suitable methods, ordered by suitability, even when the user only states the mathematical problem. "
             "Do not insert a suggested method into the mathematical question unless the user explicitly requested it. "
             "If a model is clear but numerical controls are missing, return the known mathematical model "
             "and list only missing controls: do not invent them. If the model itself is ambiguous or unsupported, "
@@ -302,29 +303,26 @@ class QuestionAssistant:
                 unit=target,
                 source_question=question,
             )
-        if target in (2, 3) and re.search(
-            r"subject to|such that|[<>≤≥]",
-            QuestionParameters.normalize_notation(question),
-            re.I,
-        ):
+        if target == 2 and self._partial_scalar(question):
+            # Preserve the original expression, domain and supplied controls even
+            # when another numerical control is missing.
             return Interpretation(
-                "",
-                (),
-                (
-                    "The original question contains constraints; use a constrained workspace and preserve all restrictions.",
-                ),
-                target,
-                question,
+                question.strip(),
+                tuple(dict.fromkeys(methods)),
+                unit=2,
+                source_question=question,
             )
+        if target in (2, 3) and QuestionParameters.has_restrictions(question):
+            message = "The original question contains constraints which this workspace cannot enforce. Preserve all restrictions."
+            if target == 2:
+                try:
+                    result = OptimizationAnalyzer().analyze(question, _rank=False)
+                    if result.constraints and result.missing:
+                        message = "; ".join(result.missing)
+                except (ValueError, TypeError, ArithmeticError):
+                    pass
+            return Interpretation("", (), (message,), target, question)
         if target == 2:
-            # Preserve a locally parseable expression even when controls are missing.
-            if self._partial_scalar(question):
-                return Interpretation(
-                    question.strip(),
-                    tuple(dict.fromkeys(methods)),
-                    unit=2,
-                    source_question=question,
-                )
             preserved = self._preserve_iteration_controls(question, proposed, methods, missing)
             if preserved is not None:
                 return preserved
@@ -401,13 +399,35 @@ class QuestionAssistant:
         from .method_intent import MethodIntent
 
         normalized = QuestionParameters.normalize_notation(question or "")
-        constrained = bool(re.search(r"subject to|such that|[<>≤≥]", normalized, re.I))
+        constrained = QuestionParameters.has_restrictions(normalized)
         if constrained:
             explicit = MethodIntent.requested(question, 4)
             if explicit == "Simplex":
                 return 5
             if explicit == "Graphical optimization":
                 return 4
+            if MethodIntent.requests(question, 2):
+                return 2
+            # A clearly scalar question stays in Unit 2 even if the domain still
+            # needs clarification. Never route it into a two-variable solver by
+            # removing or changing restrictions.
+            try:
+                if (
+                    current not in (4, 5)
+                    and len(QuestionParameters.declared_variables(normalized)) == 1
+                ):
+                    return 2
+            except ValueError:
+                pass
+            # A validated scalar domain and finite search bracket belong to Unit 2,
+            # even when the AI interprets the inequality as a graphical constraint.
+            if QuestionAssistant._partial_scalar(question):
+                try:
+                    scalar = OptimizationAnalyzer().analyze(question, _rank=False)
+                    if len(scalar.variables) == 1 and scalar.domain:
+                        return 2
+                except (ValueError, TypeError, ArithmeticError):
+                    pass
             if current not in (4, 5):
                 if QuestionAssistant._locally_complete(question, 4):
                     return 4
@@ -559,6 +579,9 @@ class AssistantPanel:
     def render(st, question, unit, key):
         state_key = key + "_interpretation"
         AssistantPanel.offer_route(st, question, unit, key)
+        st.caption(
+            "Enter the question as written. Suitable methods are recommended automatically."
+        )
         if not QuestionAssistant.configured():
             st.caption(
                 "Manual question analysis is available. AI interpretation is not configured."
@@ -632,7 +655,7 @@ class AssistantPanel:
                 "Describe an optimization problem", key="om_global_question", height=130
             )
             st.caption(
-                "Only this question is sent to the configured AI provider when requested."
+                "Enter just the question. Suitable methods are recommended automatically. Only this question is sent to the configured AI provider when requested."
             )
             if st.button("Find the appropriate method", key="om_global_interpret"):
                 last = st.session_state.get("assistant_last_request", -100.0)

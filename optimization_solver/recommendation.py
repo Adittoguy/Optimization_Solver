@@ -57,7 +57,7 @@ class RecommendationEngine:
         bounded = "lower" in p and "upper" in p
         bounds = (p["lower"], p["upper"]) if bounded else None
         if r.constraints:
-            raise ValueError("General constraints are not supported.")
+            raise ValueError("; ".join(r.missing) or "General constraints are not supported.")
         profile = FunctionAnalyzer().analyze(r.expression, r.goal, bounds)
         n = len(profile.variables)
         parser = ExpressionParser()
@@ -320,6 +320,8 @@ class RecommendationEngine:
                     priority = ("golden_section", "interval_halving")
                 elif endpoint_evidence or midpoint_evidence:
                     priority = ("bisection", "golden_section", "interval_halving", "secant")
+                elif QuestionParameters.secant_guesses(intent) is not None and bracket_ok:
+                    priority = ("secant", "bisection", "golden_section", "interval_halving")
                 elif derivative_target or (secant_evidence and not stated_unimodal):
                     priority = (
                         ("secant", "bisection", "golden_section", "interval_halving")
@@ -371,6 +373,10 @@ class RecommendationEngine:
             reason = row.reason
             if row.method == explicit:
                 reason += " Explicitly requested and validated."
+            elif (
+                row.method == "secant" and QuestionParameters.secant_guesses(intent) is not None
+            ):
+                reason += " The two supplied starting guesses form its derivative bracket."
             elif row.method == "golden_section" and policy == "adaptive":
                 reason += " A bounded unimodal search fits interval reduction; no derivative data is required."
             elif row.method == "fixed_bracketing":

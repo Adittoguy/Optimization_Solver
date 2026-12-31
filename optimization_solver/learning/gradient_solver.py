@@ -39,7 +39,7 @@ class GradientSolver:
                 "Gradient methods require derivatives; a derivative-free method is necessary."
             )
         question, explicit = MethodIntent.strip_instruction(question, 3)
-        if re.search(r"subject to|such that|[<>≤≥]", question, re.I):
+        if QuestionParameters.has_restrictions(question):
             raise ValueError(
                 "Gradient methods do not enforce general constraints. Use the constrained workspace."
             )

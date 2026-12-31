@@ -60,7 +60,7 @@ class GradientDashboard:
             question = f"{goal} f(x) = {source} with initial point {point} and accuracy {eps} for {limit} iterations"
             st.caption("Review the entered parameters, then analyze the problem.")
         graphs = st.sidebar.checkbox("Generate graphs", True, key="u3_graphs")
-        if st.button("Analyze mathematical function", key="u3_analyze"):
+        if st.button("Analyze and recommend methods", key="u3_analyze"):
             st.session_state.pop("u3_analysis", None)
             st.session_state.pop("u3_completed", None)
             try:

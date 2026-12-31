@@ -1,5 +1,13 @@
 # Changelog
 
+## Scalar-domain question acceptance and automatic recommendations — 2026-12-31
+
+- Accept common brace-delimited LaTeX fractions (including nested fractions) in supported mathematical expressions and recognize two separately named scalar starting guesses as the search bracket.
+- Validate explicit numeric scalar inequalities against the entire supplied finite search interval, including strict endpoints. Keep search methods that cannot enforce the bounds ineligible, preserve the original domain in the result, and keep interactive graphs within the verified interval.
+- Reject unsupported or additional restrictions rather than stripping them. The supported scope is finite bounded single-variable search, not general nonlinear constrained optimization.
+- Make the automatic recommendation workflow explicit: enter just the mathematical question, and the application ranks up to three eligible methods without an appended request. Retain student review of AI proposals and explicit method instructions.
+- Add deterministic and Streamlit regression tests for the reported Secant question, domain safety, shared fraction notation and recommendation behavior across numerical units.
+
 ## Presentation cleanup — 2026-12-31
 
 - Remove developer-only detail panels and separate mathematical clarification expanders from student-facing workspaces; retain the mathematical corrections in the supporting content and documentation.

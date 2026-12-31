@@ -147,6 +147,15 @@ def render_problem_summary(st, analysis, digits=6):
         {"Parameter": "Method", "Value": methods.get(a.method, str(a.method))},
         {"Parameter": "Variables", "Value": ", ".join(a.variables)},
     ]
+    if a.domain:
+        rows.append(
+            {
+                "Parameter": "Stated domain",
+                "Value": " and ".join(
+                    f"{a.variables[0]} {op} {bound:g}" for op, bound in a.domain
+                ),
+            }
+        )
     rows.extend(
         {
             "Parameter": labels.get(k, k.replace("_", " ").capitalize()),
@@ -282,7 +291,7 @@ def render_solver(st):
         )
         st.caption("Review the entered parameters, then analyze the problem.")
     reanalyze = st.session_state.pop("u2_reanalyze", False)
-    if st.button("Analyze mathematical function", key="u2_analyze") or reanalyze:
+    if st.button("Analyze and recommend methods", key="u2_analyze") or reanalyze:
         st.session_state.pop("function_profile", None)
         st.session_state.pop("completed", None)
         st.session_state.pop("comparison", None)
@@ -291,7 +300,9 @@ def render_solver(st):
 
             request = OptimizationAnalyzer().analyze(question, _rank=False)
             if request.constraints:
-                raise ValueError("General constraints are not supported.")
+                raise ValueError(
+                    "; ".join(request.missing) or "General constraints are not supported."
+                )
             supplied = QuestionParameters.extract(question)
             bounds = (
                 (supplied["lower"], supplied["upper"])

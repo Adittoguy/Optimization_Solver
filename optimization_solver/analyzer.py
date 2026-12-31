@@ -67,6 +67,13 @@ class QuestionParameters:
             text,
         )
         text = re.sub(r"\^\{([+-]?\d+)\}", r"^(\1)", text)
+        # Expand only brace-delimited fractions, innermost first. Unknown/malformed
+        # commands remain intact so the existing expression parser rejects them.
+        fraction = re.compile(r"\\(?:frac|dfrac|tfrac)\s*\{([^{}]+)\}\s*\{([^{}]+)\}")
+        for _ in range(32):
+            text, count = fraction.subn(r"((\1)/(\2))", text)
+            if not count:
+                break
         commands = {
             "cdot": "*",
             "times": "*",
@@ -79,6 +86,14 @@ class QuestionParameters:
             "leq": "<=",
             "ge": ">=",
             "geq": ">=",
+            "lt": "<",
+            "gt": ">",
+            "in": "∈",
+            "notin": "∉",
+            "ne": "≠",
+            "neq": "≠",
+            "leqslant": "<=",
+            "geqslant": ">=",
         }
         return re.sub(
             r"\\([A-Za-z]+)",
@@ -151,6 +166,112 @@ class QuestionParameters:
             )
         )
 
+    # // Function Name : secant_guesses
+    # // Description   : Recognize two explicitly supplied scalar starting guesses.
+    # // Author        : Aditya Bhaskar Sanap
+    @classmethod
+    def secant_guesses(cls, text):
+        q = cls.normalize_notation(text)
+        if len(cls.declared_variables(q)) > 1:
+            return None
+        match = re.search(
+            rf"\b(?:initial|starting)\s+(?:guesses|points)\s*(?:are|of|:)?\s*"
+            rf"\(?\s*x0\s*=\s*({NUM})\s*\)?\s*(?:,\s*(?:and\s+)?|and\s+)"
+            rf"\(?\s*x1\s*=\s*({NUM})(?![\w.])\s*\)?",
+            q,
+            re.I,
+        )
+        if not match:
+            return None
+        bounds = tuple(sorted(map(float, match.groups())))
+        if not all(map(math.isfinite, bounds)) or bounds[0] == bounds[1]:
+            raise ValueError("Two distinct finite starting guesses are required.")
+        return bounds
+
+    # // Function Name : has_restrictions
+    # // Description   : Identify explicit restrictions before numerical interpretation.
+    # // Author        : Aditya Bhaskar Sanap
+    @classmethod
+    def has_restrictions(cls, text):
+        return bool(
+            re.search(
+                r"subject\s+to|such\s+that|\bdomain\b|[<>≤≥≠∈∉]|!=|"
+                r"\b(?:for|where)\s+[A-Za-z][A-Za-z0-9_]*\s*(?:=|"
+                r"(?:is|must\s+be)\s+(?:nonnegative|non-negative|positive|negative|integer|an?\s+integer)\b)",
+                cls.normalize_notation(text),
+                re.I,
+            )
+        )
+
+    # // Function Name : scalar_domain
+    # // Description   : Parse only explicit numeric bounds on one declared scalar;
+    # //                 reject unrecognized or additional restrictions.
+    # // Author        : Aditya Bhaskar Sanap
+    @classmethod
+    def scalar_domain(cls, text, variable):
+        q = cls.strip_recommendation_request(cls.normalize_notation(text))
+        q = q.replace("≤", "<=").replace("≥", ">=")
+        name = re.escape(variable)
+        marker = (
+            r"(?:\b(?:for|where|subject\s+to|such\s+that|domain(?:\s+is)?)\s*:?[ \t\n]+|[,;]\s*)"
+            rf"(?=(?:{name}|{NUM})\s*[<>])"
+        )
+        end = (
+            r"(?=$|[,;.]?\s+(?:and\s+)?(?:using|use|by|via|with|"
+            r"over|on|between|in the interval|starting|initial|from|"
+            r"performing|for\s+\d+|tolerance|accuracy|precision|maximum|recommend)\b)"
+        )
+        match = re.search(marker + r"(.+?)" + end, q, re.I | re.S)
+        if not match:
+            raise ValueError(
+                "Only explicitly stated numeric bounds on one variable can be enforced here."
+            )
+        clause = match[1].strip().rstrip(",;.").strip()
+        remainder = q[: match.start()] + " " + q[match.end() :]
+        if cls.has_restrictions(remainder) or re.search(
+            rf"(?<![\w]){name}\s*(?:=|!=|≠)", remainder
+        ):
+            raise ValueError(
+                "Additional restrictions cannot be enforced by this scalar solver."
+            )
+        terms = []
+        reverse = {"<": ">", "<=": ">=", ">": "<", ">=": "<="}
+        for condition in re.split(r"\s+and\s+|\s*,\s*", clause, flags=re.I):
+            parts = re.split(r"\s*(<=|>=|<|>)\s*", condition.strip())
+            if len(parts) not in (3, 5):
+                raise ValueError("Use explicit numeric inequalities on the decision variable.")
+            for i in range(0, len(parts) - 2, 2):
+                left, op, right = parts[i : i + 3]
+                if left == variable and re.fullmatch(NUM, right, re.I):
+                    value = float(right)
+                elif right == variable and re.fullmatch(NUM, left, re.I):
+                    value, op = float(left), reverse[op]
+                else:
+                    raise ValueError(
+                        "Only numeric bounds on the decision variable are supported."
+                    )
+                if not math.isfinite(value):
+                    raise ValueError("Domain bounds must be finite numbers.")
+                terms.append((op, value))
+        if not terms:
+            raise ValueError("No supported scalar domain was supplied.")
+        return tuple(terms)
+
+    # // Function Name : domain_contains_interval
+    # // Description   : Prove the entire finite closed search interval satisfies all declared bounds.
+    # // Author        : Aditya Bhaskar Sanap
+    @staticmethod
+    def domain_contains_interval(domain, lower, upper):
+        if not all(map(math.isfinite, (lower, upper))) or lower >= upper:
+            return False
+        tests = {
+            "<": lambda v, b: v < b,
+            "<=": lambda v, b: v <= b,
+            ">": lambda v, b: v > b,
+            ">=": lambda v, b: v >= b,
+        }
+        return all(tests[op](x, bound) for op, bound in domain for x in (lower, upper))
+
     # // Function Name : extract
     # // Description   : Extract bounds, method controls and initial coordinates.
     # // Input         : text
@@ -171,6 +292,9 @@ class QuestionParameters:
             for pattern in interval_patterns
             for m in re.finditer(pattern, q, re.I)
         }
+        guesses = cls.secant_guesses(q)
+        if guesses is not None:
+            intervals.add(guesses)
         if len(intervals) > 1:
             raise ValueError("Conflicting search intervals; specify one interval.")
         if intervals:
@@ -224,7 +348,7 @@ class QuestionParameters:
             q,
             re.I,
         )
-        if m:
+        if m and guesses is None:
             raw = m[1]
             if raw.startswith("("):
                 raw = raw[1:-1].strip()
@@ -309,6 +433,7 @@ class AnalysisResult:
     constraints: list = field(default_factory=list)
     derivatives: dict = field(default_factory=dict)
     reason: str = ""
+    domain: tuple = ()
 
     # // ////////////////////////////////////////////////////////////
     # // Function Name   : ready
@@ -430,7 +555,7 @@ class MethodSelector:
             count = len(v) if isinstance(v, tuple) else 1
             if count != n:
                 result.missing.append("Initial coordinates matching variables.")
-        if method not in bounded and "lower" in p:
+        if method not in bounded and ("lower" in p or result.domain):
             result.missing.append("Selected method does not enforce bounds.")
         if derivative_free and method in ("newton_raphson", "bisection", "secant"):
             result.missing.append("Derivative-free method required.")
@@ -504,7 +629,7 @@ class OptimizationAnalyzer:
         tail = q[(eq or start).end() :]
         source = (
             re.split(
-                r"\s+(?:over|on|between|in the interval|using|with|by|via|subject to|such that|where|from|starting|initial|find|without|for|performing|after|tolerance|accuracy|precision|derivative tolerance|derivative accuracy|slope tolerance|gradient tolerance|recommend)\b|[,;\n]",
+                r"\s+(?:over|on|between|in the interval|using|with|by|via|subject to|such that|where|domain|from|starting|initial|find|without|for|performing|after|tolerance|accuracy|precision|derivative tolerance|derivative accuracy|slope tolerance|gradient tolerance|recommend)\b|[,;\n]",
                 tail,
                 maxsplit=1,
                 flags=re.I,
@@ -536,9 +661,33 @@ class OptimizationAnalyzer:
             r.missing.append("Specify minimize or maximize.")
         if len(methods) > 1:
             r.missing.append("Choose one requested method.")
-        if re.search(r"subject to|such that|[<>≤≥]", q, re.I):
-            r.constraints.append(q)
-            r.missing.append("General constraints are not supported by current solvers.")
+        if QuestionParameters.has_restrictions(q):
+            try:
+                if len(variables) != 1:
+                    raise ValueError(
+                        "General constraints are not supported by current solvers."
+                    )
+                r.domain = QuestionParameters.scalar_domain(q, variables[0])
+                if not all(key in p for key in ("lower", "upper")):
+                    raise ValueError(
+                        "Provide a finite search interval or two starting guesses inside the stated domain."
+                    )
+                if not QuestionParameters.domain_contains_interval(
+                    r.domain, p["lower"], p["upper"]
+                ):
+                    raise ValueError(
+                        "The entire search interval must lie inside the stated domain (including both endpoints)."
+                    )
+                description = " and ".join(
+                    f"{variables[0]} {op} {bound:g}" for op, bound in r.domain
+                )
+                r.warnings.append(
+                    f"Stated domain: {description}. Search confined to the supplied interval."
+                )
+            except ValueError as exc:
+                r.constraints.append(q)
+                r.missing.append(str(exc))
+                return r
         if method_override is not None and method_override not in ALIASES:
             raise ValueError("Unknown method override.")
         MethodSelector().select(

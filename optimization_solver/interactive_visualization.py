@@ -32,6 +32,8 @@ class InteractiveVisualizer(OptimizationVisualizer):
     # //////////////////////////////////////////////////////////////
     def bounds(self, values):
         """Return a padded finite plotting range."""
+        if self.run.analysis.domain:
+            return self.run.analysis.parameters["lower"], self.run.analysis.parameters["upper"]
         a, b = min(values), max(values)
         pad = max((b - a) * 0.15, 0.1)
         return a - pad, b + pad
