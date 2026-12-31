@@ -2,7 +2,7 @@
 
 **An interactive educational platform for numerical optimization and linear programming.**
 
-![Version](https://img.shields.io/badge/version-1.4.0-blue) ![Python](https://img.shields.io/badge/Python-3.10%2B-3776AB?logo=python&logoColor=white) ![Streamlit](https://img.shields.io/badge/UI-Streamlit-FF4B4B?logo=streamlit&logoColor=white)
+![Version](https://img.shields.io/badge/version-1.4.1-blue) ![Python](https://img.shields.io/badge/Python-3.10%2B-3776AB?logo=python&logoColor=white) ![Streamlit](https://img.shields.io/badge/UI-Streamlit-FF4B4B?logo=streamlit&logoColor=white)
 
 Developed by **Aditya Bhaskar Sanap**
 
@@ -98,15 +98,22 @@ The main method and design diagrams follow the corresponding figures in the five
 
 The local solver requires no external service. To enable the **Question assistant** (sidebar, across units) and AI interpretation inside numerical question input, configure any HTTPS provider offering OpenAI-compatible Chat Completions with JSON object responses.
 
-For local development, set environment variables before starting Streamlit:
+For local development, create a private `.env` file next to `app.py` **once**:
 
 ```bash
-export OM_LLM_API_KEY='YOUR_PROVIDER_API_KEY'
-export OM_LLM_MODEL='YOUR_SUPPORTED_MODEL_NAME'
-# Optional, use only a trusted OpenAI-compatible provider:
-export OM_LLM_BASE_URL='https://api.openai.com/v1'
-python -m streamlit run app.py
+cp -n .env.example .env
+chmod 600 .env
 ```
+
+Open `.env` in your local editor and set your existing provider key, model and endpoint:
+
+```dotenv
+OM_LLM_API_KEY="YOUR_PROVIDER_API_KEY"
+OM_LLM_MODEL="YOUR_SUPPORTED_MODEL_NAME"
+OM_LLM_BASE_URL="https://YOUR_PROVIDER_HOST/v1"
+```
+
+Then run `python -m streamlit run app.py` as usual. Since v1.4.1, the assistant reads the project-root file automatically, including when started from another working directory. Process environment variables take precedence, even when explicitly empty; unset outdated overrides to use the file. No shell commands are executed and unrelated variables are not exported. The numerical solver remains available without the file.
 
 On Streamlit hosting, set the same variables in the deployment's private secrets or environment configuration. For Streamlit Community Cloud, use top-level secret keys so Streamlit exposes them to the process environment:
 
@@ -116,7 +123,7 @@ OM_LLM_MODEL = "YOUR_SUPPORTED_MODEL_NAME"
 OM_LLM_BASE_URL = "https://api.openai.com/v1"
 ```
 
-Never commit real API keys; `.streamlit/secrets.toml` and `.env` are ignored. The application does not automatically load arbitrary .env files; export variables in the launching shell. Prefer the hidden-input configuration in [Operations](docs/OPERATIONS.md) to avoid storing a real token in shell history. Choose a model that supports the protocol and JSON responses. The default URL is OpenAI's API endpoint, but no model or account is assumed.
+Never commit real API keys; `.streamlit/secrets.toml` and `.env` are ignored. The application reads only its project-root .env, never a parent-directory file. Use [Operations](docs/OPERATIONS.md) for safe configuration and troubleshooting. Choose a model that supports the protocol and JSON responses. The default URL is OpenAI's API endpoint, but no model or account is assumed.
 
 **Workflow:** submit a question explicitly → the model proposes a chapter, mathematical input and method preference (no answer) → the student reviews and confirms the model → local parsers and suitability checks independently rank eligible methods (the provider’s ordering cannot override the mathematical ranking) → the student chooses a method → deterministic algorithms perform every calculation. An unrecognized or unavailable AI response does not prevent manual solving. The LLM is never given solver tools, secrets, or execution privileges. It does not verify textbook fidelity or guarantee that its transcription preserves every condition: the review step is required.
 
@@ -166,7 +173,7 @@ Python, Streamlit, SymPy, NumPy, SciPy, Pandas, Plotly, Matplotlib, OpenPyXL and
 
 ## Validation and limitations
 
-The accepted application and test code at commit `1c1ad6565045694396d61986ad79941f4e9c62a3` passed all **226 tests** both with mocked/configured AI and with AI unconfigured. The maintainer completed user acceptance on 31 December 2026. Version 1.4.0 freezes that exact code and updates release metadata and documentation; the previous regression results carry forward. See [release dossier](docs/RELEASE_V1_4_0.md) for evidence, scope, and limitations.
+The accepted application and test code at commit `1c1ad6565045694396d61986ad79941f4e9c62a3` passed all **226 tests** both with mocked/configured AI and with AI unconfigured. The maintainer completed user acceptance on 31 December 2026. Version 1.4.0 froze that accepted application. Version 1.4.1 adds local configuration loading and regression coverage without changing mathematical algorithms or UI workflows: **234/234 tests passed**, including the eight new private-configuration checks; an additional Streamlit file-only smoke check confirmed automatic configuration and manual fallback. Provider requests were mocked. See [release dossier](docs/RELEASE_V1_4_0.md) for the original acceptance evidence, scope, and limitations.
 
 - Convergence is not a general proof of global optimality.
 - The offline parser supports explicit mathematical templates. Optional AI normalization can misinterpret a word problem; always confirm its proposed equations and inputs. Unsupported problem classes remain unsupported.
@@ -182,7 +189,7 @@ A. J. Kulkarni, *Optimization Methods and Algorithms* (2025), Chapters 1–5, as
 
 ## Release
 
-Version **1.4.0** — 31 December 2026. Stable local educational release. Public deployment is deferred pending professor approval.
+Version **1.4.1** — 1 January 2027. Configuration-only maintenance update to the stable local educational release. Public deployment is deferred pending professor approval.
 
 - [Release dossier and acceptance evidence](docs/RELEASE_V1_4_0.md)
 - [Professor demonstration guide](docs/PROFESSOR_DEMO_GUIDE.md)

@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.4.1 — 2027-01-01 — automatic private AI configuration
+
+- Automatically read project-root .env settings in the optional question assistant. Explicit process environment values take priority, including empty values used to disable AI.
+- Read only the three supported settings, without shell execution, variable interpolation, global environment mutation or credential logging. Missing or unreadable files retain manual solving.
+- Include an empty-key .env.example, python-dotenv dependency and configuration tests; update local operation instructions. Numerical methods, ranking and UI workflows are unchanged.
+- Complete regression suite: 234/234 passed with AI disabled by default and mocked provider tests; separate Streamlit file-only configuration smoke check passed. No live provider credentials were used.
+- Deployment remains deferred pending professor approval.
+
 ## 1.4.0 — 2026-12-31 — stable local release
 
 - Freeze the accepted five-unit application at commit `1c1ad6565045694396d61986ad79941f4e9c62a3`, including all improvements below since v1.3.0.

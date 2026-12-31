@@ -2,7 +2,6 @@
 
 from dataclasses import dataclass
 import json
-import os
 import re
 import socket
 import ssl
@@ -13,6 +12,7 @@ from urllib.error import HTTPError, URLError
 from urllib.parse import urlsplit
 
 from .analyzer import BUDGET_METHODS, OptimizationAnalyzer, QuestionParameters
+from .llm_config import LLMConfig
 
 
 class InterpretationError(ValueError):
@@ -88,9 +88,8 @@ class QuestionAssistant:
     # // Date          : 26/12/2026
     @staticmethod
     def configured():
-        return bool(
-            os.getenv("OM_LLM_API_KEY", "").strip() and os.getenv("OM_LLM_MODEL", "").strip()
-        )
+        configuration = LLMConfig.read()
+        return bool(configuration.api_key and configuration.model)
 
     # // Function Name : _http_error
     # // Description   : Classify provider status codes without exposing response data.
@@ -144,12 +143,14 @@ class QuestionAssistant:
     # // Date          : 26/12/2026
     @staticmethod
     def _request(messages):
-        api_key = os.getenv("OM_LLM_API_KEY", "").strip()
-        model = os.getenv("OM_LLM_MODEL", "").strip()
-        base = os.getenv("OM_LLM_BASE_URL", "https://api.openai.com/v1").strip().rstrip("/")
+        configuration = LLMConfig.read()
+        api_key = configuration.api_key
+        model = configuration.model
+        base = configuration.base_url.rstrip("/")
         if not api_key or not model:
             raise InterpretationError(
-                "Set OM_LLM_API_KEY and OM_LLM_MODEL before starting Streamlit."
+                "Set OM_LLM_API_KEY and OM_LLM_MODEL in the project .env file "
+                "or process environment."
             )
         try:
             endpoint = urlsplit(base)

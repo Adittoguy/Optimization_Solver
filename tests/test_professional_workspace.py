@@ -205,7 +205,7 @@ class ProfessionalWorkspaceTests(unittest.TestCase):
     # // Author        : Aditya Bhaskar Sanap
     # // Date          : 26/12/2026
     def test_optional_configuration(self):
-        with patch.dict(os.environ, {}, clear=True):
+        with patch.dict(os.environ, {"OM_LLM_API_KEY": "", "OM_LLM_MODEL": ""}, clear=True):
             self.assertFalse(QuestionAssistant.configured())
 
 

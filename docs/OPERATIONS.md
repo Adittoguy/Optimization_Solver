@@ -1,6 +1,6 @@
 # Local operation and future deployment readiness
 
-**Version:** 1.4.0 | **Deployment:** deliberately deferred pending professor approval.
+**Version:** 1.4.1 | **Deployment:** deliberately deferred pending professor approval.
 
 ## Start locally without AI
 
@@ -14,7 +14,7 @@ Unit 1 opens first. Navigate to Units 2–5 for numerical problems. Natural lang
 
 ## Optional AI: configure the correct environment
 
-The application reads the process environment using the following exact variable names:
+The application reads the following exact variable names from the process environment, falling back to the project-root private `.env` file when a variable is absent:
 
 | Variable | Purpose |
 |---|---|
@@ -22,25 +22,40 @@ The application reads the process environment using the following exact variable
 | OM_LLM_MODEL | Model identifier supported by that provider and JSON response mode |
 | OM_LLM_BASE_URL | Trusted HTTPS OpenAI-compatible API base URL, or full chat/completions endpoint; defaults to https://api.openai.com/v1 |
 
-Use the same provider for key, model and endpoint. No account, model, price or live availability is assumed. `.env` is ignored by Git, but this application does not automatically load arbitrary .env files. Launch Streamlit from the same terminal in which the environment is configured. Example for Bash or Zsh (replace the model and URL placeholders with your provider's current values):
+Use the same provider for key, model and endpoint. No account, model, price or live availability is assumed. Create the private file once, alongside `app.py` (do not overwrite an existing file):
 
 ```bash
-printf 'Enter LLM API key (hidden): '
-read -r -s OM_LLM_API_KEY
-printf '\n'
-export OM_LLM_API_KEY
-export OM_LLM_MODEL='YOUR_PROVIDER_MODEL_ID'
-export OM_LLM_BASE_URL='https://YOUR_PROVIDER_HOST/v1'
-python -m streamlit run app.py
+cp -n .env.example .env
+chmod 600 .env
 ```
 
-The silent read avoids typing the key into a command saved in shell history. Do not paste keys into questions, screenshots, reports, code or commits. If using Streamlit's private secrets mechanism on a future hosted installation, the variables must be available to the process; the existing gitignore excludes `.streamlit/secrets.toml`. Keep real values outside the release archive. Restart the process after changing configuration.
+Edit the file locally, entering the actual provider values in quotes:
 
-For offline demonstration, unset the variables in the terminal and restart:
+```dotenv
+OM_LLM_API_KEY="YOUR_PROVIDER_API_KEY"
+OM_LLM_MODEL="YOUR_PROVIDER_MODEL_ID"
+OM_LLM_BASE_URL="https://YOUR_PROVIDER_HOST/v1"
+```
+
+Run `python -m streamlit run app.py` normally. The application reads only these three settings on demand, using the absolute project-root path rather than the launch directory. It does not execute the file, perform variable interpolation, or copy values into the process environment. Existing exported settings have priority; an explicit empty key or model disables AI. To clear stale shell overrides and use the file:
 
 ```bash
 unset OM_LLM_API_KEY OM_LLM_MODEL OM_LLM_BASE_URL
 python -m streamlit run app.py
+```
+
+Check effective configuration without printing secrets (run from the project directory):
+
+```bash
+python -c "from optimization_solver.llm_config import LLMConfig; c = LLMConfig.read(); print('Key configured:', bool(c.api_key), 'Model configured:', bool(c.model), 'Base URL set:', bool(c.base_url))"
+```
+
+A plain `os.getenv` check in a separate shell does not inspect the private file. The base URL defaults to OpenAI when neither source defines it. For other providers set it explicitly. A missing or unreadable file does not prevent offline solving. Do not paste keys into questions, screenshots, reports, code or commits. Both `.env` and `.streamlit/secrets.toml` are ignored; only the empty-key sample is tracked. Keep real values outside the release archive.
+
+For an offline demonstration, explicitly disable the optional assistant (even when the file exists):
+
+```bash
+OM_LLM_API_KEY="" OM_LLM_MODEL="" python -m streamlit run app.py
 ```
 
 ## Understand the question safely
@@ -55,7 +70,7 @@ The service is optional. Only the server-side interpreter sends requests; UI ren
 
 | Message | Action |
 |---|---|
-| AI interpretation is not configured | Ensure the key and model are exported to the process; restart Streamlit |
+| AI interpretation is not configured | Ensure both values are set in the project .env or process environment; clear stale shell overrides and restart Streamlit |
 | HTTP 400 | Confirm provider supports the request format, JSON object mode and completion-token setting |
 | HTTP 401 / 403 | Verify the provider key, account and permission; never expose credentials |
 | HTTP 404 | Verify the model identifier and base URL belong to the same provider; the app appends /chat/completions if necessary |
